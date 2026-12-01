@@ -40,4 +40,4 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Lint, test and assemble debug
-        run: ./gradlew --no-daemon lint test assembleDebug --stacktrace
+        run: ./gradlew --no-daemon spotlessCheck lint test assembleDebug --stacktrace

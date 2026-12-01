@@ -136,7 +136,7 @@ internal class AppSwitcher(
                 if (intent == null) {
                     val message = "app switch: $target has no launcher entry"
                     lastFailure = message
-                    engine.setFailure(message)
+                    synchronized(this) { engine.setFailure(message) }
                     Log.w(TAG, message)
                     return false
                 }
@@ -151,7 +151,7 @@ internal class AppSwitcher(
                     .onFailure { throwable ->
                         val message = "app switch: starting $target threw ${throwable.javaClass.name}"
                         lastFailure = message
-                        engine.setFailure(message)
+                        synchronized(this) { engine.setFailure(message) }
                         FailureLog.record(context, "app switcher", throwable = throwable, message = message)
                     }
                     .onSuccess {
