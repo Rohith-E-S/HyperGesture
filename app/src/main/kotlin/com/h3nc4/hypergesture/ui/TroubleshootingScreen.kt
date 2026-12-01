@@ -137,6 +137,10 @@ internal fun TroubleshootingScreen(model: AppModel) {
             }
         },
     )
+    InfoRow(
+        title = stringResource(R.string.fix_banking_title),
+        supporting = stringResource(R.string.fix_banking_body),
+    )
 
     SectionHeader(stringResource(R.string.section_this_device))
     DeviceRows(diagnostics, model.recoveryState)

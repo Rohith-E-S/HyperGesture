@@ -20,6 +20,8 @@ In landscape the first bottom swipe only shows a pill, and a second one within 2
 
 The **Use gestures** switch at the top of home turns all of it off at once: the edge strips come down and the phone's own navigation buttons come back, and turning it on hands navigation to the gestures again. The buttons are written back through the Shizuku recovery described below, so without Shizuku the status card says the bar is still hidden and offers the navigation settings screen instead. While the switch is off, the recovery keeps its hands off the navigation bar rather than hiding buttons nothing can bring back.
 
+If a banking or payment app blocks payments because an accessibility service is active, use the **HyperGesture** Quick Settings / Control Center tile to disable gestures before paying. When Shizuku is running with permission, tapping the tile also disables the accessibility service itself (while restoring the navigation buttons) and re-enables both on the next tap.
+
 ## Install
 
 1. Install `hypergesture.apk` from [the latest release](https://github.com/Rohith-E-S/HyperGesture/releases/latest).
