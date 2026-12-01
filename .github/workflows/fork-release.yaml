@@ -66,7 +66,8 @@ jobs:
           rest="${base#*.}"
           minor="${rest%%.*}"
           patch="${rest#*.}"
-          version="${major}.${minor}.$((patch + 1))"
+          total=$((10#$major * 100 + 10#$minor * 10 + 10#$patch + 1))
+          version="$((total / 100)).$(((total / 10) % 10)).$((total % 10))"
           ./scripts/version.sh "${version}"
           # Android only compares versionCode. Fork builds stay above the small
           # numbers upstream ships, and increase with every run of this workflow.
