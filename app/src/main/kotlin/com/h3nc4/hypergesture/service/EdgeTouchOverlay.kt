@@ -72,6 +72,12 @@ internal class EdgeTouchOverlay(
     private val bellies = mutableMapOf<ScreenEdge, BackBellyOverlay>()
 
     private var streamHeld = false
+    private var pinnedBypass = false
+
+    private val pinnedBypassExpiry = Runnable {
+        pinnedBypass = false
+        applyInteractivity()
+    }
 
     private val streamWatchdog = Runnable {
         if (streamHeld) {
@@ -128,12 +134,14 @@ internal class EdgeTouchOverlay(
         bellies.clear()
         handler.removeCallbacks(pillExpiry)
         handler.removeCallbacks(streamWatchdog)
+        handler.removeCallbacks(pinnedBypassExpiry)
         pill?.remove()
         pill = null
         pillVisible = false
         // Detaching kills any in-flight stream, so its UP never arrives to release the
         // hold; without this reset, freshly installed strips start out inert.
         streamHeld = false
+        pinnedBypass = false
     }
 
     private fun addStrip(
@@ -275,10 +283,19 @@ internal class EdgeTouchOverlay(
 
     fun isInteractive(): Boolean = !streamHeld && strips.isNotEmpty()
 
+    /** Lets touches reach the system gesture / navigation bar while an app is pinned. */
+    fun bypassBottomTemporarily(durationMs: Long = PINNED_BYPASS_MS) {
+        if (!strips.containsKey(ScreenEdge.BOTTOM)) return
+        pinnedBypass = true
+        applyInteractivity()
+        handler.removeCallbacks(pinnedBypassExpiry)
+        handler.postDelayed(pinnedBypassExpiry, durationMs)
+    }
+
     /** See the class comment for why this is alpha 0 as well as non-touchable. */
     private fun applyInteractivity() {
-        val interactive = !streamHeld
-        strips.values.forEach { view ->
+        strips.forEach { (edge, view) ->
+            val interactive = !streamHeld && !(pinnedBypass && edge == ScreenEdge.BOTTOM)
             val params = view.layoutParams as? WindowManager.LayoutParams ?: return@forEach
             val flags = if (interactive) {
                 params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
@@ -490,5 +507,7 @@ internal class EdgeTouchOverlay(
 
         /** Above replay settle delay (65ms) + max replay duration (3,000ms) + grace (1,000ms). */
         const val STREAM_WATCHDOG_TIMEOUT_MS = 5_000L
+
+        const val PINNED_BYPASS_MS = 4_000L
     }
 }

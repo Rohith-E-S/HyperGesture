@@ -197,4 +197,91 @@ class GestureActionPerformerTest {
         assertNull(GestureActionPerformer.lastCircleToSearchFailure)
         assertFalse(toastShown)
     }
+
+    @Test
+    fun `Recents while pinned unpins directly when unpinApp succeeds`() {
+        var globalCalled = false
+        var fallbackCalled = false
+        val performer = GestureActionPerformer(
+            service = service,
+            globalActionPerformer = {
+                globalCalled = true
+                true
+            },
+            isAppPinned = { true },
+            unpinApp = { true },
+            onPinnedFallback = { fallbackCalled = true },
+        )
+
+        assertTrue(performer.perform(GestureAction.Recents))
+        assertFalse(globalCalled)
+        assertFalse(fallbackCalled)
+    }
+
+    @Test
+    fun `Recents while pinned triggers fallback when unpinApp fails`() {
+        var globalCalled = false
+        var fallbackCalled = false
+        val performer = GestureActionPerformer(
+            service = service,
+            globalActionPerformer = {
+                globalCalled = true
+                true
+            },
+            isAppPinned = { true },
+            unpinApp = { false },
+            onPinnedFallback = { fallbackCalled = true },
+        )
+
+        assertFalse(performer.perform(GestureAction.Recents))
+        assertFalse(globalCalled)
+        assertTrue(fallbackCalled)
+    }
+
+    @Test
+    fun `Recents while not pinned dispatches GLOBAL_ACTION_RECENTS`() {
+        var globalAction = -1
+        var unpinCalled = false
+        var fallbackCalled = false
+        val performer = GestureActionPerformer(
+            service = service,
+            globalActionPerformer = {
+                globalAction = it
+                true
+            },
+            isAppPinned = { false },
+            unpinApp = {
+                unpinCalled = true
+                true
+            },
+            onPinnedFallback = { fallbackCalled = true },
+        )
+
+        assertTrue(performer.perform(GestureAction.Recents))
+        assertEquals(AccessibilityService.GLOBAL_ACTION_RECENTS, globalAction)
+        assertFalse(unpinCalled)
+        assertFalse(fallbackCalled)
+    }
+
+    @Test
+    fun `Back while pinned still dispatches GLOBAL_ACTION_BACK`() {
+        var globalAction = -1
+        var unpinCalled = false
+        val performer = GestureActionPerformer(
+            service = service,
+            globalActionPerformer = {
+                globalAction = it
+                true
+            },
+            isAppPinned = { true },
+            unpinApp = {
+                unpinCalled = true
+                true
+            },
+        )
+
+        assertTrue(performer.perform(GestureAction.Back))
+        assertEquals(AccessibilityService.GLOBAL_ACTION_BACK, globalAction)
+        assertFalse(unpinCalled)
+    }
 }
