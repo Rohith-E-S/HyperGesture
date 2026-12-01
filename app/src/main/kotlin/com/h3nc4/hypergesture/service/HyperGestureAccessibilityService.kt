@@ -159,7 +159,11 @@ class HyperGestureAccessibilityService :
         // launching the collector below or that launch would finish immediately.
         recreateScopeIfCancelled()
         settings = GestureSettingsRepository(applicationContext)
-        performer = GestureActionPerformer(this) { configuration.appSwitchEnabled }
+        performer = GestureActionPerformer(
+            service = this,
+            isAppSwitchEnabled = { configuration.appSwitchEnabled },
+            onPinnedFallback = { overlay?.bypassBottomTemporarily() },
+        )
         windowManager = getSystemService(WindowManager::class.java)
         // Built into a local until every registration below succeeds: assigning to
         // overlay early would leave overlay != null after a partial failure and block retry.

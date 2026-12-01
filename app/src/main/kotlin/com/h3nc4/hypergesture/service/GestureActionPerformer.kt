@@ -19,12 +19,24 @@
 package com.h3nc4.hypergesture.service
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
+import android.content.Context
+import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.GestureAction
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
+import com.h3nc4.hypergesture.navigation.ShizukuAvailability
+import com.h3nc4.hypergesture.navigation.ShizukuShellRunner
+import com.h3nc4.hypergesture.navigation.SystemShizukuGateway
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * MIUI/HyperOS occasionally returns `false` from
@@ -50,7 +62,17 @@ class GestureActionPerformer internal constructor(
                 .show()
         }
     },
+    private val isAppPinned: () -> Boolean = { isLockTaskPinned(service) },
+    private val unpinApp: (() -> Boolean)? = null,
+    private val onPinnedFallback: () -> Unit = {},
 ) {
+
+    private val unpinScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.IO +
+            CoroutineExceptionHandler { _, throwable ->
+                FailureLog.record(service, "unpin app", throwable = throwable)
+            },
+    )
 
     private val activeSwitcher by lazy {
         switcher ?: AppSwitcher(service, isAppSwitchEnabled = isAppSwitchEnabled)
@@ -60,9 +82,18 @@ class GestureActionPerformer internal constructor(
     fun prefetchAppSwitch() = activeSwitcher.prefetchTasks()
 
     /** Cancels the switcher scopes. Call when the owner is torn down. */
-    fun dispose() = activeSwitcher.close()
+    fun dispose() {
+        activeSwitcher.close()
+        unpinScope.cancel()
+    }
 
     fun perform(action: GestureAction): Boolean {
+        if (action == GestureAction.Recents && isAppPinned()) {
+            val unpinned = unpinApp?.invoke() ?: unpinThroughShizuku()
+            if (unpinned) return true
+            onPinnedFallback()
+            return false
+        }
         val globalAction = when (action) {
             GestureAction.Back -> AccessibilityService.GLOBAL_ACTION_BACK
             GestureAction.Home -> AccessibilityService.GLOBAL_ACTION_HOME
@@ -91,6 +122,28 @@ class GestureActionPerformer internal constructor(
         return performed
     }
 
+    private fun unpinThroughShizuku(): Boolean {
+        if (SystemShizukuGateway.availability() != ShizukuAvailability.Available) return false
+        val lockOnExit = runCatching {
+            Settings.Secure.getInt(service.contentResolver, "lock_to_app_exit_locked", 0) == 1
+        }.getOrDefault(false)
+        unpinScope.launch {
+            val result = ShizukuShellRunner().exec("am task lock stop", UNPIN_TIMEOUT_SECONDS)
+            if (result.exitCode != 0 || result.timedOut) {
+                val message = "unpin: am task lock stop failed (${result.exitCode})"
+                lastFailure = message
+                FailureLog.record(service, "unpin app", message = message)
+                return@launch
+            }
+            if (lockOnExit) {
+                runCatching {
+                    globalActionPerformer(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+                }
+            }
+        }
+        return true
+    }
+
     // A missing default assistant is invisible from a gesture, so it is said on screen too.
     private fun circleToSearch(): Boolean {
         val problem = circleToSearchLauncher() ?: return true
@@ -103,6 +156,12 @@ class GestureActionPerformer internal constructor(
 
     companion object {
         private const val TAG = "HyperGesture"
+        private const val UNPIN_TIMEOUT_SECONDS = 3L
+
+        private fun isLockTaskPinned(context: Context): Boolean = runCatching {
+            context.getSystemService(ActivityManager::class.java)?.lockTaskModeState ==
+                ActivityManager.LOCK_TASK_MODE_PINNED
+        }.getOrDefault(false)
 
         @Volatile
         var lastCircleToSearchFailure: String? = null
