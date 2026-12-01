@@ -469,6 +469,37 @@ class NavigationRecoveryRunnerTest {
     }
 
     @Test
+    fun `enableAccessibilityService runs restore script when Shizuku is available`() = runBlocking {
+        val f = Fixture(this)
+        assertTrue(f.runner.enableAccessibilityService())
+
+        val script = f.shell.commands.single()
+        assertTrue(script.contains("enabled_accessibility_services"))
+        assertTrue(script.contains("com.h3nc4.hypergesture/com.h3nc4.hypergesture.service.HyperGestureAccessibilityService"))
+    }
+
+    @Test
+    fun `disableAccessibilityService runs disable script when Shizuku is available`() = runBlocking {
+        val f = Fixture(this)
+        assertTrue(f.runner.disableAccessibilityService())
+
+        val script = f.shell.commands.single()
+        assertTrue(script.contains("enabled_accessibility_services"))
+        assertTrue(script.contains("com.h3nc4.hypergesture/.service.HyperGestureAccessibilityService"))
+        assertTrue(script.contains("accessibility_enabled 0"))
+    }
+
+    @Test
+    fun `accessibility service toggles skip shell when Shizuku is unavailable`() = runBlocking {
+        val f = Fixture(this)
+        f.gateway.availability = ShizukuAvailability.BinderDown
+
+        assertFalse(f.runner.enableAccessibilityService())
+        assertFalse(f.runner.disableAccessibilityService())
+        assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
     fun `cancellation propagates out of the shell`() = runBlocking {
         val f = Fixture(this)
         val entered = CompletableDeferred<Unit>()
