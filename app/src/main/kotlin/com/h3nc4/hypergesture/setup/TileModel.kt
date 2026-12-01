@@ -32,11 +32,19 @@ internal data class TileFace(
     val target: TileTarget,
 ) {
     companion object {
-        fun of(serviceEnabled: Boolean, gesturesEnabled: Boolean = true): TileFace = when {
+        fun of(
+            serviceEnabled: Boolean,
+            gesturesEnabled: Boolean = true,
+            shizukuAvailable: Boolean = false,
+        ): TileFace = when {
             !serviceEnabled -> TileFace(
                 active = false,
                 subtitle = R.string.status_inactive,
-                target = TileTarget.ACCESSIBILITY_SETTINGS,
+                target = if (shizukuAvailable) {
+                    TileTarget.TOGGLE
+                } else {
+                    TileTarget.ACCESSIBILITY_SETTINGS
+                },
             )
             gesturesEnabled -> TileFace(
                 active = true,

@@ -29,6 +29,9 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.DiagnosticsCollector
+import com.h3nc4.hypergesture.navigation.NavigationRecoveryRuntime
+import com.h3nc4.hypergesture.navigation.ShizukuAvailability
+import com.h3nc4.hypergesture.navigation.SystemShizukuGateway
 import com.h3nc4.hypergesture.navigation.applyGesturesEnabled
 import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.settings.GestureSettingsRepository
@@ -97,8 +100,36 @@ class GestureTileService : TileService() {
     private fun toggleGestures() {
         writes.launch {
             toggleMutex.withLock {
-                val next = !GestureSettingsRepository(applicationContext).read().enabled
-                applyGesturesEnabled(applicationContext, next)
+                val serviceEnabled =
+                    DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)
+                val currentGestures = GestureSettingsRepository(applicationContext).read().enabled
+                val next = if (!serviceEnabled) true else !currentGestures
+                val shizukuAvailable =
+                    SystemShizukuGateway.availability() == ShizukuAvailability.Available
+                val runner = NavigationRecoveryRuntime.runner(applicationContext)
+
+                if (next) {
+                    applyGesturesEnabled(applicationContext, true)
+                    if (!serviceEnabled && shizukuAvailable) {
+                        val restored = runner.enableAccessibilityService()
+                        val stillDisabled =
+                            !DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)
+                        if (!restored && stillDisabled) {
+                            withContext(Dispatchers.Main) {
+                                open(accessibilityIntent(this@GestureTileService))
+                            }
+                        }
+                    }
+                } else {
+                    applyGesturesEnabled(applicationContext, false)
+                    if (shizukuAvailable) {
+                        // Disable the accessibility service itself so banking/payment apps
+                        // do not block on it; tapping the tile again restores it.
+                        if (!HyperGestureAccessibilityService.disable()) {
+                            runner.disableAccessibilityService()
+                        }
+                    }
+                }
                 lastKnownGesturesEnabled = next
                 withContext(Dispatchers.Main) {
                     refresh()
@@ -110,6 +141,7 @@ class GestureTileService : TileService() {
     private fun currentFace() = TileFace.of(
         serviceEnabled = DiagnosticsCollector.isAccessibilityServiceEnabled(this),
         gesturesEnabled = lastKnownGesturesEnabled ?: true,
+        shizukuAvailable = SystemShizukuGateway.availability() == ShizukuAvailability.Available,
     )
 
     private fun refresh() {

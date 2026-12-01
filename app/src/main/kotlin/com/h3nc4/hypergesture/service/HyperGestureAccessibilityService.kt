@@ -456,6 +456,12 @@ class HyperGestureAccessibilityService :
             return true
         }
 
+        fun disable(): Boolean {
+            val service = instance ?: return false
+            service.handler.post { service.disableSelf() }
+            return true
+        }
+
         private val runningState = MutableStateFlow(false)
 
         /** Lets an open screen see the service start or stop without waiting for a resume. */

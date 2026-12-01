@@ -59,6 +59,30 @@ class TileModelTest {
     }
 
     @Test
+    fun `stopped service with Shizuku available shows an inactive tile that toggles directly`() {
+        val face = TileFace.of(
+            serviceEnabled = false,
+            gesturesEnabled = true,
+            shizukuAvailable = true,
+        )
+        assertFalse(face.active)
+        assertEquals(R.string.status_inactive, face.subtitle)
+        assertEquals(TileTarget.TOGGLE, face.target)
+    }
+
+    @Test
+    fun `stopped service with gestures disabled and Shizuku available toggles directly`() {
+        val face = TileFace.of(
+            serviceEnabled = false,
+            gesturesEnabled = false,
+            shizukuAvailable = true,
+        )
+        assertFalse(face.active)
+        assertEquals(R.string.status_inactive, face.subtitle)
+        assertEquals(TileTarget.TOGGLE, face.target)
+    }
+
+    @Test
     fun `details page is used only when it resolves and its permission is held`() {
         val guard = "android.permission.OPEN_ACCESSIBILITY_DETAILS_SETTINGS"
         assertTrue(detailsReachable(resolves = true, requiredPermission = null) { false })

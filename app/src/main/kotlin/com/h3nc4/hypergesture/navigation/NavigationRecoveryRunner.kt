@@ -303,6 +303,34 @@ internal object NavigationRecoveryScript {
         """.trimIndent()
     }
 
+    fun buildDisableAccessibilityService(packageName: String): String {
+        require(PACKAGE_NAME.matches(packageName)) { "Unexpected package name: $packageName" }
+        val full = "$packageName/$packageName.service.HyperGestureAccessibilityService"
+        val short = "$packageName/.service.HyperGestureAccessibilityService"
+        return """
+            curr="$(settings get secure enabled_accessibility_services 2>/dev/null)"
+            new_curr=""
+            IFS=':'
+            for entry in ${'$'}curr; do
+              case "${'$'}entry" in
+                ""|"null"|"$full"|"$short") ;;
+                *)
+                  if [ -z "${'$'}new_curr" ]; then
+                    new_curr="${'$'}entry"
+                  else
+                    new_curr="${'$'}new_curr:${'$'}entry"
+                  fi
+                  ;;
+              esac
+            done
+            unset IFS
+            settings put secure enabled_accessibility_services "${'$'}new_curr"
+            if [ -z "${'$'}new_curr" ]; then
+              settings put secure accessibility_enabled 0
+            fi
+        """.trimIndent()
+    }
+
     private const val EXEMPTIONS_MARKER = "EXEMPTIONS="
 }
 
@@ -404,6 +432,25 @@ internal class NavigationRecoveryRunner(
      * True when the buttons are usable: they were never hidden, or this restored them.
      */
     suspend fun restoreButtons(): Boolean = repairMutex.withLock { restoreButtonsLocked() }
+
+    /**
+     * Enables HyperGesture's accessibility service through Shizuku.
+     * Returns true if the shell command ran.
+     */
+    suspend fun enableAccessibilityService(): Boolean = repairMutex.withLock {
+        if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
+        val script = NavigationRecoveryScript.buildRestoreAccessibilityService(packageName)
+        runCatching { shell.exec(script, SHELL_TIMEOUT_SECONDS).exitCode == 0 }
+            .getOrElse { if (it is CancellationException) throw it else false }
+    }
+
+    /** Removes HyperGesture from enabled_accessibility_services through Shizuku. */
+    suspend fun disableAccessibilityService(): Boolean = repairMutex.withLock {
+        if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
+        val script = NavigationRecoveryScript.buildDisableAccessibilityService(packageName)
+        runCatching { shell.exec(script, SHELL_TIMEOUT_SECONDS).exitCode == 0 }
+            .getOrElse { if (it is CancellationException) throw it else false }
+    }
 
     /** Caller holds [repairMutex]. False only when the bar stays hidden with no way to write it. */
     private suspend fun restoreButtonsLocked(): Boolean {
