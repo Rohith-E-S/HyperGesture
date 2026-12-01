@@ -28,6 +28,22 @@ if [ -z "${version}" ]; then
   exit 2
 fi
 
+case "${version}" in
+  [0-9]*.[0-9]*.[0-9]*)
+    major=${version%%.*}
+    rest=${version#*.}
+    minor=${rest%%.*}
+    patch=${rest#*.}
+    case "${major}${minor}${patch}" in
+      *[!0-9]*) ;;
+      *)
+        total=$((major * 100 + minor * 10 + patch))
+        version="$((total / 100)).$(((total / 10) % 10)).$((total % 10))"
+        ;;
+    esac
+    ;;
+esac
+
 current_code=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts | head -n 1)
 new_code=$((current_code + 1))
 

@@ -106,11 +106,11 @@
     <string name="recovery_status_disabled">Off. Current navigation settings are left unchanged.</string>
     <string name="recovery_status_unavailable">Shizuku is stopped or unavailable. Start it, then return to HyperGesture.</string>
     <string name="recovery_status_permission">Shizuku permission is missing. Grant it to HyperGesture in Shizuku.</string>
-    <string name="recovery_status_verified">Active. Gestural mode verified (force_fsg=1, nav_mode=2), 3-button overlay suppressed, and MIUI cleaner immunity granted.</string>
-    <string name="recovery_status_command_failed">The repair could not run. Check that Shizuku is running and that HyperGesture still has permission.</string>
-    <string name="recovery_status_not_verified">The repair ran, but reading the settings back did not show gestural mode. This build may refuse the change.</string>
+    <string name="recovery_status_verified">Active. Gestural mode verified.</string>
+    <string name="recovery_status_command_failed">The repair could not run. Check that Shizuku is running and has permission.</string>
+    <string name="recovery_status_not_verified">Repair ran, but gestural mode could not be verified on this build.</string>
     <string name="recovery_status_gestures_off">Paused. Gestures are off, so the navigation buttons are kept.</string>
-    <string name="recovery_status_setup_incomplete">Paused. Turn accessibility on and mark Autostart and Battery done first. Until then the navigation buttons are left alone, so a revoked service can never leave the phone with no navigation.</string>
+    <string name="recovery_status_setup_incomplete">Paused. Complete accessibility, Autostart, and Battery setup first.</string>
     <string name="recovery_last_check">Last check %1$s · %2$s</string>
     <string name="recovery_trigger_manual">manual</string>
     <string name="recovery_trigger_app_open">app opened</string>
@@ -121,12 +121,12 @@
     <string name="recovery_trigger_app_change">app installed or updated</string>
     <string name="recovery_trigger_periodic">periodic check</string>
     <string name="recovery_trigger_unknown">unknown</string>
-    <string name="recovery_explanation">Maintains full-screen gestures across launcher changes, suppresses conflicting 3-button overlays, and grants MIUI Autostart &amp; Battery immunity so HyperOS never kills your gestures.</string>
+    <string name="recovery_explanation">Keeps the navigation bar hidden and gestures active across launcher changes and restarts.</string>
     <string name="recovery_request_permission">Request Shizuku permission</string>
 
     <!-- Control Center tile. -->
     <string name="step_tile">Control Center tile</string>
-    <string name="step_tile_body">Your way back if gestures stop</string>
+    <string name="step_tile_body">Your way back if gestures stop, or a 1-tap pause for banking apps</string>
     <string name="step_tile_done">In Control Center</string>
     <string name="action_add_tile">Add</string>
     <string name="tile_add_added">Tile added to Control Center.</string>
@@ -259,6 +259,8 @@
     <string name="fix_restart_overlays_body">Re-attach the edge strips if gestures stop responding</string>
     <string name="fix_greyed_out_title">Switch greyed out</string>
     <string name="fix_greyed_out_body">Allow restricted settings</string>
+    <string name="fix_banking_title">Banking apps block payments</string>
+    <string name="fix_banking_body">Use the Control Center tile to disable gestures before paying. With Shizuku, this also turns off the accessibility service and restores it on the next tap.</string>
     <string name="fix_service_stopped_title">Accessibility service stopped</string>
     <string name="fix_service_stopped_body">HyperOS stopped the background service. Toggle the switch off and on in Accessibility settings.</string>
     <string name="fix_usage_access_title">Usage access required</string>
