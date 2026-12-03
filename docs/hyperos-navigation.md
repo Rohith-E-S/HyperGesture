@@ -47,6 +47,12 @@ Before any repair, the runner checks the same facts as the setup checklist: the 
 
 The app-ops grants (10008, 10021, usage stats), the doze whitelist entry and the active standby bucket stop MIUI's cleaner from killing the service. They are granted by enabling recovery, at boot, and after the app replaces itself; a settings change, launcher switch, or periodic check only needs the two writes. Because the grants cannot be read back, the app records whether a forced run reported success and, until it has, keeps retrying the forced path on every trigger. Disabling recovery clears that record, so a later enable grants them again.
 
+### Shizuku gets the same treatment, plus the phantom-process switch
+
+The server HyperGesture talks to is `shizuku_server`, started by the shell (uid 2000). It belongs to no app record, so an app-ops or standby-bucket grant on `moe.shizuku.privileged.api` never reaches it. What ends it while the screen is off is Android's phantom-process monitor, which reaps idle processes that the shell spawned, so a forced run also turns that monitor off (`settings put global settings_enable_monitor_phantom_procs false`, with `max_phantom_processes` raised behind it) and grants Shizuku's own package the same app-ops, doze whitelist and standby bucket. That second half matters for the manager process, which MIUI's cleaner does kill, and which is the only thing that can start the server again afterwards.
+
+None of those commands are tracked: each is appended best effort, so a build that refuses one neither fails nor delays HyperGesture's own grants, which keep their own marker. Undo the phantom-process change with `settings put global settings_enable_monitor_phantom_procs true` and `device_config delete activity_manager max_phantom_processes`; the monitor is device-wide, not per app.
+
 ### Triggers
 
 | Trigger | Source | Notes |
@@ -80,7 +86,7 @@ Known builds: Redmi 14, Android 16, HyperOS OS3.0 — the settings intent works,
 
 Shizuku does not remove the setup requirement: on non-rooted devices it must be started again after each reboot. Disabling recovery cancels scheduled work and does not restore or otherwise change the current values. The manual navigation settings shortcut remains available.
 
-This maintains the navigation bar settings and the app's exemptions from MIUI's cleaner. It does **not** enable Xiaomi's native gesture engine, make native gestures work under third-party launchers, or touch accessibility configuration or gesture tuning.
+This maintains the navigation bar settings, the app's exemptions from MIUI's cleaner, and Shizuku's own. It does **not** enable Xiaomi's native gesture engine, make native gestures work under third-party launchers, or touch accessibility configuration or gesture tuning.
 
 ## Routes already closed
 
