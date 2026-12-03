@@ -117,6 +117,7 @@ class NavigationSettingTargetsTest {
         )
         assertFalse(minimal.contains("appops"))
         assertFalse(minimal.contains("deviceidle"))
+        assertFalse(minimal.contains("moe.shizuku"))
         assertFalse(minimal.contains("use_gesture_version_three"))
         assertFalse(minimal.contains("cmd overlay"))
     }
@@ -131,6 +132,29 @@ class NavigationSettingTargetsTest {
         )
         assertFalse(forced.contains("if ["))
         assertTrue(forced.contains("settings put global force_fsg_nav_bar 1"))
+    }
+
+    @Test
+    fun aForcedRunAlsoGrantsShizukuTheSameExemptions() {
+        val forced = NavigationRecoveryScript.build(
+            packageName = "com.h3nc4.hypergesture",
+            includeExemptions = true,
+            hyperOs = false,
+            guard = false,
+        )
+        // Every keep-alive command is appended as best effort, so one refused write cannot
+        // mark the app's own exemptions as ungranted.
+        ShizukuKeepAlive.commands().forEach { command ->
+            assertTrue(command, forced.contains("$command || true"))
+        }
+        assertTrue(forced.contains("dumpsys deviceidle whitelist +moe.shizuku.privileged.api"))
+        assertTrue(forced.contains("appops set moe.shizuku.privileged.api 10008 allow"))
+        assertTrue(forced.contains("appops set moe.shizuku.privileged.api 10021 allow"))
+        assertTrue(forced.contains("am set-standby-bucket moe.shizuku.privileged.api active"))
+        assertTrue(forced.contains("settings put global settings_enable_monitor_phantom_procs false"))
+        assertTrue(forced.contains("device_config put activity_manager max_phantom_processes 2147483647"))
+        assertFalse("keep-alive failures are not counted", forced.contains("moe.shizuku.privileged.api 10008 allow 2>/dev/null || exemption_failed=1"))
+        assertFalse("keep-alive failures are not counted", forced.contains("phantom_procs false 2>/dev/null || exemption_failed=1"))
     }
 
     @Test(expected = IllegalArgumentException::class)

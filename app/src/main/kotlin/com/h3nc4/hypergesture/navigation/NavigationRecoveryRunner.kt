@@ -249,6 +249,9 @@ internal object NavigationRecoveryScript {
                     "dumpsys deviceidle whitelist +$packageName 2>/dev/null",
                     "am set-standby-bucket $packageName active 2>/dev/null",
                 ).forEach { appendLine("$it || exemption_failed=1") }
+                // Shizuku keeps itself alive with the same grants, but nothing about them is
+                // tracked: a ROM that refuses one must not hold the app's own grants back.
+                ShizukuKeepAlive.commands().forEach { appendLine("$it || true") }
                 // The grants can fail silently, so success needs a positive marker rather
                 // than relying on the exit code alone.
                 appendLine("echo \"$EXEMPTIONS_MARKER$((1 - exemption_failed))\"")

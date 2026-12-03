@@ -29,6 +29,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.net.toUri
 import com.h3nc4.hypergesture.R
+import com.h3nc4.hypergesture.navigation.SHIZUKU_PACKAGE
 import com.h3nc4.hypergesture.setup.GestureTileService
 import com.h3nc4.hypergesture.setup.TileAddOutcome
 import android.graphics.drawable.Icon as PlatformIcon
@@ -78,8 +79,6 @@ internal fun openAssistantSettings(context: Context) = context.startFirst(
     Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
     Intent(Settings.ACTION_SETTINGS),
 )
-
-internal const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
 internal fun isShizukuInstalled(context: Context): Boolean = runCatching {
     context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) != null ||
