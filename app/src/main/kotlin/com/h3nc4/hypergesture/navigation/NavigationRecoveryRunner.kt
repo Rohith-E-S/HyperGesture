@@ -283,9 +283,13 @@ internal object NavigationRecoveryScript {
         }
     }.joinToString("\n")
 
-    fun buildRestoreAccessibilityService(packageName: String): String {
+    /**
+     * @param onFailure appended to the writes that matter for setup, so the generated script
+     * can count them; the runner's best-effort restores pass nothing.
+     */
+    fun buildRestoreAccessibilityService(packageName: String, onFailure: String = ""): String {
         require(PACKAGE_NAME.matches(packageName)) { "Unexpected package name: $packageName" }
-        val target = "$packageName/$packageName.service.HyperGestureAccessibilityService"
+        val target = accessibilityService(packageName)
         return """
             curr="$(settings get secure enabled_accessibility_services 2>/dev/null)"
             case ":${'$'}curr:" in
@@ -301,40 +305,111 @@ internal object NavigationRecoveryScript {
                 ;;
             esac
             settings put secure accessibility_enabled 0
-            settings put secure enabled_accessibility_services "${'$'}new_curr"
-            settings put secure accessibility_enabled 1
+            settings put secure enabled_accessibility_services "${'$'}new_curr"$onFailure
+            settings put secure accessibility_enabled 1$onFailure
         """.trimIndent()
     }
 
     fun buildDisableAccessibilityService(packageName: String): String {
         require(PACKAGE_NAME.matches(packageName)) { "Unexpected package name: $packageName" }
-        val full = "$packageName/$packageName.service.HyperGestureAccessibilityService"
-        val short = "$packageName/.service.HyperGestureAccessibilityService"
-        return """
-            curr="$(settings get secure enabled_accessibility_services 2>/dev/null)"
-            new_curr=""
-            IFS=':'
-            for entry in ${'$'}curr; do
-              case "${'$'}entry" in
-                ""|"null"|"$full"|"$short") ;;
-                *)
-                  if [ -z "${'$'}new_curr" ]; then
-                    new_curr="${'$'}entry"
-                  else
-                    new_curr="${'$'}new_curr:${'$'}entry"
-                  fi
-                  ;;
-              esac
-            done
-            unset IFS
-            settings put secure enabled_accessibility_services "${'$'}new_curr"
-            if [ -z "${'$'}new_curr" ]; then
-              settings put secure accessibility_enabled 0
-            fi
-        """.trimIndent()
+        return buildList {
+            add(READ_SERVICES)
+            addAll(stripOwnServiceLines(packageName))
+            add("settings put secure enabled_accessibility_services \"${'$'}without_self\"")
+            add("if [ -z \"${'$'}without_self\" ]; then")
+            add("  settings put secure accessibility_enabled 0")
+            add("fi")
+        }.joinToString("\n")
     }
 
+    /**
+     * Every grant the setup checklist needs from Shizuku, in the one order that works.
+     *
+     * @param restrictedSettingsApply Android 13+ greys out the Accessibility switch until
+     * `ACCESS_RESTRICTED_SETTINGS` is allowed, so that app-op lands before the service.
+     * @param includeBattery grants the doze and standby exemptions too. HyperOS handles
+     * battery by hand before Shizuku is asked, so there it is left out.
+     */
+    fun buildSetupPermissions(
+        packageName: String,
+        restrictedSettingsApply: Boolean,
+        includeBattery: Boolean,
+    ): String {
+        require(PACKAGE_NAME.matches(packageName)) { "Unexpected package name: $packageName" }
+        val full = accessibilityService(packageName)
+        val short = accessibilityService(packageName, short = true)
+        return buildList {
+            add("setup_failed=0")
+            if (restrictedSettingsApply) {
+                // `cmd appops` only exists on newer builds, hence the plain `appops`
+                // fallback; either one lifts the greyed-out switch.
+                add(
+                    "(cmd appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null || " +
+                        "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null) || setup_failed=1",
+                )
+                add("appops write-settings 2>/dev/null || true")
+            }
+            // Android caches an AppOps rejection in enabled_accessibility_services until the
+            // list itself changes (e2e/device.sh), so an entry that is already there is taken
+            // out before it goes back in.
+            add(READ_SERVICES)
+            add("case \":${'$'}curr:\" in")
+            add("  *\":$full:\"*|*\":$short:\"*)")
+            addAll(stripOwnServiceLines(packageName).map { it.prependIndent("    ") })
+            add("    settings put secure enabled_accessibility_services \"${'$'}without_self\" || setup_failed=1")
+            add("    ;;")
+            add("esac")
+            // The re-add re-reads the list, so it appends to whatever the strip just left.
+            addAll(buildRestoreAccessibilityService(packageName, onFailure = " || setup_failed=1").lines())
+            if (includeBattery) {
+                add("dumpsys deviceidle whitelist +$packageName 2>/dev/null || setup_failed=1")
+                add("appops set $packageName RUN_ANY_IN_BACKGROUND allow 2>/dev/null || true")
+                add("appops set $packageName RUN_IN_BACKGROUND allow 2>/dev/null || true")
+                add("am set-standby-bucket $packageName active 2>/dev/null || true")
+            }
+            // The grants can fail silently, so success needs a positive marker rather than
+            // relying on the exit code alone.
+            add("echo \"$SETUP_GRANTS_MARKER${'$'}((1 - setup_failed))\"")
+            add("exit ${'$'}setup_failed")
+        }.joinToString("\n")
+    }
+
+    /** True only when the script ran to the end and every setup grant reported success. */
+    fun setupGrantsSucceeded(output: String): Boolean = output.lineSequence().any { it.trim() == "${SETUP_GRANTS_MARKER}1" }
+
+    private fun accessibilityService(packageName: String, short: Boolean = false): String = if (short) {
+        "$packageName/.service.HyperGestureAccessibilityService"
+    } else {
+        "$packageName/$packageName.service.HyperGestureAccessibilityService"
+    }
+
+    /** Drops HyperGesture's own entry from `curr`, keeping every other enabled service. */
+    private fun stripOwnServiceLines(packageName: String): List<String> {
+        val full = accessibilityService(packageName)
+        val short = accessibilityService(packageName, short = true)
+        return listOf(
+            "without_self=\"\"",
+            "IFS=':'",
+            "for entry in ${'$'}curr; do",
+            "  case \"${'$'}entry\" in",
+            "    \"\"|\"null\"|\"$full\"|\"$short\") ;;",
+            "    *)",
+            "      if [ -z \"${'$'}without_self\" ]; then",
+            "        without_self=\"${'$'}entry\"",
+            "      else",
+            "        without_self=\"${'$'}without_self:${'$'}entry\"",
+            "      fi",
+            "      ;;",
+            "  esac",
+            "done",
+            "unset IFS",
+        )
+    }
+
+    private const val READ_SERVICES = "curr=\"\$(settings get secure enabled_accessibility_services 2>/dev/null)\""
+
     private const val EXEMPTIONS_MARKER = "EXEMPTIONS="
+    private const val SETUP_GRANTS_MARKER = "SETUP_GRANTS="
 }
 
 internal class NavigationRecoveryRunner(
@@ -453,6 +528,31 @@ internal class NavigationRecoveryRunner(
         val script = NavigationRecoveryScript.buildDisableAccessibilityService(packageName)
         runCatching { shell.exec(script, SHELL_TIMEOUT_SECONDS).exitCode == 0 }
             .getOrElse { if (it is CancellationException) throw it else false }
+    }
+
+    /**
+     * The whole setup checklist's grants in one shell, in the order they need: restricted
+     * settings, then the accessibility service, then the battery exemptions.
+     *
+     * True only when the script ran to the end and every grant reported success.
+     */
+    suspend fun grantSetupPermissions(restrictedSettingsApply: Boolean, includeBattery: Boolean): Boolean = repairMutex.withLock {
+        if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
+        val script = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = packageName,
+            restrictedSettingsApply = restrictedSettingsApply,
+            includeBattery = includeBattery,
+        )
+        val result = try {
+            shell.exec(script, SHELL_TIMEOUT_SECONDS)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return@withLock false
+        }
+        !result.timedOut &&
+            result.exitCode == 0 &&
+            NavigationRecoveryScript.setupGrantsSucceeded(result.output)
     }
 
     /** Caller holds [repairMutex]. False only when the bar stays hidden with no way to write it. */
