@@ -325,15 +325,20 @@ internal object NavigationRecoveryScript {
     /**
      * Every grant the setup checklist needs from Shizuku, in the one order that works.
      *
-     * @param restrictedSettingsApply Android 13+ greys out the Accessibility switch until
-     * `ACCESS_RESTRICTED_SETTINGS` is allowed, so that app-op lands before the service.
+     * @param restrictedSettingsApply writes `ACCESS_RESTRICTED_SETTINGS` before enabling the
+     * service (Android 13+ greys out the Accessibility switch until allowed).
      * @param includeBattery grants the doze and standby exemptions too. HyperOS handles
-     * battery by hand before Shizuku is asked, so there it is left out.
+     * battery by hand, and off HyperOS a grant that already reads back needs no second one,
+     * so the caller says when it is wanted.
+     * @param includeAccessibility rewrites HyperGesture's entry in the enabled services. Left
+     * out when the service is already live: the rewrite drops the entry for the moment
+     * between the strip and the re-add, and can end with nothing bound at all.
      */
     fun buildSetupPermissions(
         packageName: String,
         restrictedSettingsApply: Boolean,
         includeBattery: Boolean,
+        includeAccessibility: Boolean = true,
     ): String {
         require(PACKAGE_NAME.matches(packageName)) { "Unexpected package name: $packageName" }
         val full = accessibilityService(packageName)
@@ -349,18 +354,20 @@ internal object NavigationRecoveryScript {
                 )
                 add("appops write-settings 2>/dev/null || true")
             }
-            // Android caches an AppOps rejection in enabled_accessibility_services until the
-            // list itself changes (e2e/device.sh), so an entry that is already there is taken
-            // out before it goes back in.
-            add(READ_SERVICES)
-            add("case \":${'$'}curr:\" in")
-            add("  *\":$full:\"*|*\":$short:\"*)")
-            addAll(stripOwnServiceLines(packageName).map { it.prependIndent("    ") })
-            add("    settings put secure enabled_accessibility_services \"${'$'}without_self\" || setup_failed=1")
-            add("    ;;")
-            add("esac")
-            // The re-add re-reads the list, so it appends to whatever the strip just left.
-            addAll(buildRestoreAccessibilityService(packageName, onFailure = " || setup_failed=1").lines())
+            if (includeAccessibility) {
+                // Android caches an AppOps rejection in enabled_accessibility_services until the
+                // list itself changes (e2e/device.sh), so an entry that is already there is taken
+                // out before it goes back in.
+                add(READ_SERVICES)
+                add("case \":${'$'}curr:\" in")
+                add("  *\":$full:\"*|*\":$short:\"*)")
+                addAll(stripOwnServiceLines(packageName).map { it.prependIndent("    ") })
+                add("    settings put secure enabled_accessibility_services \"${'$'}without_self\" || setup_failed=1")
+                add("    ;;")
+                add("esac")
+                // The re-add re-reads the list, so it appends to whatever the strip just left.
+                addAll(buildRestoreAccessibilityService(packageName, onFailure = " || setup_failed=1").lines())
+            }
             if (includeBattery) {
                 add("dumpsys deviceidle whitelist +$packageName 2>/dev/null || setup_failed=1")
                 add("appops set $packageName RUN_ANY_IN_BACKGROUND allow 2>/dev/null || true")
@@ -511,17 +518,6 @@ internal class NavigationRecoveryRunner(
      */
     suspend fun restoreButtons(): Boolean = repairMutex.withLock { restoreButtonsLocked() }
 
-    /**
-     * Enables HyperGesture's accessibility service through Shizuku.
-     * Returns true if the shell command ran.
-     */
-    suspend fun enableAccessibilityService(): Boolean = repairMutex.withLock {
-        if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
-        val script = NavigationRecoveryScript.buildRestoreAccessibilityService(packageName)
-        runCatching { shell.exec(script, SHELL_TIMEOUT_SECONDS).exitCode == 0 }
-            .getOrElse { if (it is CancellationException) throw it else false }
-    }
-
     /** Removes HyperGesture from enabled_accessibility_services through Shizuku. */
     suspend fun disableAccessibilityService(): Boolean = repairMutex.withLock {
         if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
@@ -532,16 +528,22 @@ internal class NavigationRecoveryRunner(
 
     /**
      * The whole setup checklist's grants in one shell, in the order they need: restricted
-     * settings, then the accessibility service, then the battery exemptions.
+     * settings, then the accessibility service when it is not live yet, then the battery
+     * exemptions. Each part is left out when it reads done already.
      *
      * True only when the script ran to the end and every grant reported success.
      */
-    suspend fun grantSetupPermissions(restrictedSettingsApply: Boolean, includeBattery: Boolean): Boolean = repairMutex.withLock {
+    suspend fun grantSetupPermissions(
+        restrictedSettingsApply: Boolean,
+        includeBattery: Boolean,
+        includeAccessibility: Boolean = true,
+    ): Boolean = repairMutex.withLock {
         if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
         val script = NavigationRecoveryScript.buildSetupPermissions(
             packageName = packageName,
             restrictedSettingsApply = restrictedSettingsApply,
             includeBattery = includeBattery,
+            includeAccessibility = includeAccessibility,
         )
         val result = try {
             shell.exec(script, SHELL_TIMEOUT_SECONDS)

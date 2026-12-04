@@ -31,8 +31,8 @@ Use the **Use gestures** toggle on Home—or the **HyperGesture** Control Center
 ### Recommended: with Shizuku
 
 1. Install `hypergesture.apk` from [the latest release](https://github.com/Rohith-E-S/HyperGesture/releases/latest) and open HyperGesture.
-2. On HyperOS, allow **Autostart** and set **Battery: no restrictions** first—HyperOS does not let Shizuku change either of those two. On any other Android, setup starts straight at Shizuku.
-3. Grant **Use Shizuku** when prompted. HyperGesture then turns on **Allow restricted settings** (Android 13+) and **Accessibility** by itself, plus the battery optimization exemption off HyperOS.
+2. On HyperOS, allow **Autostart** and set **Battery: no restrictions**—HyperOS does not let Shizuku change either of those two. The app does not wait for them: a Shizuku permission granted before you opened it still gets the Accessibility service running.
+3. Grant **Use Shizuku** when prompted. HyperGesture then turns on **Allow restricted settings** (Android 13+) and **Accessibility** by itself, plus the battery optimization exemption off HyperOS. The Shizuku row stays open until the service is actually running, so a half-finished run is visible.
 
 ### Without Shizuku: manual setup
 

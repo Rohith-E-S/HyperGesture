@@ -180,6 +180,8 @@ private fun ShizukuRow(item: SetupItem, model: AppModel) {
             else -> R.string.step_shizuku_body
         },
         done = if (failed) R.string.step_shizuku_failed else R.string.step_shizuku_done,
+        chip = R.string.chip_check.takeIf { failed },
+        chipTone = Tone.ATTENTION.takeIf { failed },
         unavailable = R.string.step_shizuku_skipped,
         // Nothing is offered while a run is in flight, so the row cannot be raced or re-entered.
         open = when {
@@ -219,6 +221,8 @@ private fun StepRow(
     outcome: String? = null,
     open: Pair<Int, () -> Unit>? = null,
     secondaryAction: Pair<Int, () -> Unit>? = null,
+    chip: Int? = null,
+    chipTone: Tone? = null,
     actionVisible: Boolean = item.state == StepState.TO_DO || item.state == StepState.UNVERIFIED,
 ) {
     val supporting = when (item.state) {
@@ -237,19 +241,21 @@ private fun StepRow(
         StepState.UNAVAILABLE -> stringResource(unavailable)
         StepState.TO_DO, StepState.UNVERIFIED -> stringResource(pending)
     }
-    val (chip, tone) = when (item.state) {
+    val (defaultChip, defaultTone) = when (item.state) {
         StepState.DONE -> R.string.chip_done to Tone.GOOD
         StepState.TO_DO -> R.string.chip_to_do to Tone.ATTENTION
         StepState.UNVERIFIED -> R.string.chip_check to Tone.ATTENTION
         StepState.LOCKED -> R.string.chip_locked to Tone.NEUTRAL
         StepState.UNAVAILABLE -> R.string.chip_unavailable to Tone.NEUTRAL
     }
+    val chipLabel = chip ?: defaultChip
+    val resolvedTone = chipTone ?: defaultTone
     val actionable = actionVisible && (open != null || onConfirm != null || secondaryAction != null)
     val undoable = item.state == StepState.DONE && confirmed && onConfirm != null
     InfoRow(
         title = stringResource(title),
         supporting = listOfNotNull(supporting, outcome).joinToString("\n").ifEmpty { null },
-        trailing = { StatusChip(stringResource(chip), tone) },
+        trailing = { StatusChip(stringResource(chipLabel), resolvedTone) },
         actions = when {
             actionable -> {
                 {

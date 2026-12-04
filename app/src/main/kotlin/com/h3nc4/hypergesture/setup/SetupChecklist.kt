@@ -84,11 +84,12 @@ data class SetupChecklist(val items: List<SetupItem>) {
     companion object {
 
         /**
-         * The order is the way the shell grants things. On HyperOS two settings (autostart and
-         * battery) cannot be changed through Shizuku, so the user sets them by hand first and
-         * Shizuku then unlocks the rest. Off HyperOS every required permission can be enabled
-         * through Shizuku, so Shizuku comes first. Skipping Shizuku falls back to the manual
-         * steps, and everything it could have enabled becomes visible.
+         * Shizuku is offered first everywhere, because the grants it can make are the ones the app
+         * cannot ask for itself. A permission is not the step, though: on HyperOS the user sets
+         * Autostart and Battery by hand and cannot read them back, so the row stands for the
+         * auto-enable instead and stays to do until that has run, whatever the manual steps say.
+         * Skipping Shizuku falls back to the manual steps, and everything it could have enabled
+         * becomes visible.
          */
         fun evaluate(facts: SetupFacts): SetupChecklist {
             val accessibility = when (facts.service) {
@@ -106,9 +107,12 @@ data class SetupChecklist(val items: List<SetupItem>) {
             val manualFirstDone = if (facts.autostartApplies) facts.autostartConfirmed && batteryDone else true
             val autoObtainableAllDone = restrictedDone && accessibilityDone && (facts.autostartApplies || batteryDone)
             val showAutoObtainable = facts.shizukuSkipped || facts.shizukuAutoEnableFailed || autoObtainableAllDone
-            // The permission alone is not the step: with the manual part through it stands for the
-            // auto-enable that has not finished yet, so it stays to do until it does. A failed run
-            // hands the rest back to the manual rows below, which is why it reads done there.
+            // The permission alone is not the step: it stands for the auto-enable, so it stays to
+            // do until that has nothing left or has failed. A failed run hands the rest back to
+            // the manual rows below, which is why it reads done there. The HyperOS manual steps
+            // gate nothing here: a permission granted before the app opened still has to be
+            // turned into a running service, and waiting for a confirmation it cannot make would
+            // leave the user staring at a "done" row and a dead service.
             val shizuku = when {
                 // A skip wins over a granted permission: the user asked for the manual rows, so
                 // Shizuku is only offered back while anything auto-obtainable is still left.
@@ -116,7 +120,7 @@ data class SetupChecklist(val items: List<SetupItem>) {
                     SetupItem(SetupStep.SHIZUKU, SetupGroup.RECOMMENDED, StepState.UNAVAILABLE)
                 facts.shizukuStatus == ShizukuSetupStatus.GRANTED -> required(
                     SetupStep.SHIZUKU,
-                    if (!manualFirstDone || autoObtainableAllDone || facts.shizukuAutoEnableFailed) {
+                    if (autoObtainableAllDone || facts.shizukuAutoEnableFailed) {
                         StepState.DONE
                     } else {
                         StepState.TO_DO

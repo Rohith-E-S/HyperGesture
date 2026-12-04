@@ -39,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -111,10 +112,15 @@ class GestureTileService : TileService() {
                 if (next) {
                     applyGesturesEnabled(applicationContext, true)
                     if (!serviceEnabled && shizukuAvailable) {
-                        val restored = runner.enableAccessibilityService()
-                        val stillDisabled =
-                            !DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)
-                        if (!restored && stillDisabled) {
+                        // The whole grant, not only the list write: on Android 13+ the switch
+                        // stays greyed out until ACCESS_RESTRICTED_SETTINGS is allowed, and a
+                        // cached AppOps rejection blocks the write even when it is.
+                        val granted = runner.grantSetupPermissions(
+                            restrictedSettingsApply = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                            includeBattery = false,
+                            includeAccessibility = true,
+                        )
+                        if (!granted || !awaitAccessibilityEnabled()) {
                             withContext(Dispatchers.Main) {
                                 open(accessibilityIntent(this@GestureTileService))
                             }
@@ -136,6 +142,18 @@ class GestureTileService : TileService() {
                 }
             }
         }
+    }
+
+    /**
+     * The service binds a moment after the settings write, so it is given that moment before
+     * the full Accessibility page is opened over the panel.
+     */
+    private suspend fun awaitAccessibilityEnabled(): Boolean {
+        repeat(TILE_ACCESSIBILITY_POLLS) {
+            if (DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)) return true
+            delay(TILE_ACCESSIBILITY_POLL_MS)
+        }
+        return false
     }
 
     private fun currentFace() = TileFace.of(
@@ -217,5 +235,9 @@ class GestureTileService : TileService() {
         // Settings names it only from API 31, and minSdk 30 falls back to the full list.
         private const val ACCESSIBILITY_DETAILS_SETTINGS =
             "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+
+        /** Up to five seconds, matching [AppModel], since the system can take a few seconds to bind. */
+        private const val TILE_ACCESSIBILITY_POLLS = 25
+        private const val TILE_ACCESSIBILITY_POLL_MS = 200L
     }
 }

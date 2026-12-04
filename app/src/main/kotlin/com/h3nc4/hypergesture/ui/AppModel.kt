@@ -25,6 +25,7 @@ import android.os.Build
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -64,8 +65,12 @@ import com.h3nc4.hypergesture.setup.SetupFacts
 import com.h3nc4.hypergesture.setup.SetupFlag
 import com.h3nc4.hypergesture.setup.SetupRecord
 import com.h3nc4.hypergesture.setup.SetupStateRepository
+import com.h3nc4.hypergesture.setup.ShizukuSetupPolicy
+import com.h3nc4.hypergesture.setup.ShizukuSetupSignals
 import com.h3nc4.hypergesture.setup.ShizukuSetupStatus
+import com.h3nc4.hypergesture.setup.StatusCardMode
 import com.h3nc4.hypergesture.setup.setupState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,6 +96,9 @@ internal class AppModel(
     private val recoveryRunner = NavigationRecoveryRuntime.runner(context)
     val snackbar = SnackbarHostState()
 
+    /** A device fact, not something a resume can change, so it is read once. */
+    private val hyperOs = NavigationModeReader.isHyperOsDevice()
+
     var configuration by mutableStateOf(GestureConfiguration())
         private set
     var record by mutableStateOf(SetupRecord())
@@ -114,6 +122,15 @@ internal class AppModel(
     var shizukuAutoEnableFailed by mutableStateOf(false)
         private set
 
+    /**
+     * A "no" to the Shizuku prompt is not the same as skipping it: the permission can still be
+     * granted in the Shizuku app, and finding it granted then hands setup back to the auto-enable.
+     */
+    private var shizukuPermissionDenied by mutableStateOf(false)
+
+    /** The status the flags above were read against, so a new grant can be noticed. */
+    private var previousShizukuStatus = shizukuStatus
+
     /** The one auto-enable in flight; the checks before it suspend, so this is what serialises it. */
     private var shizukuSetupJob: Job? = null
 
@@ -124,7 +141,7 @@ internal class AppModel(
     val checklist: SetupChecklist
         get() = SetupChecklist.evaluate(
             SetupFacts(
-                restrictedSettingsApply = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+                restrictedSettingsApply = RESTRICTED_SETTINGS_APPLY,
                 restrictedSettingsConfirmed = record.restrictedSettingsConfirmed,
                 serviceEverEnabled = record.serviceEverEnabled,
                 service = status,
@@ -136,10 +153,50 @@ internal class AppModel(
                 navigationBarChangeable = diagnostics.navigationIntegrationAvailable,
                 navigationBarHidden = diagnostics.navigationMode == NavigationMode.GESTURAL,
                 shizukuStatus = shizukuStatus,
-                shizukuSkipped = record.shizukuSkipped,
+                // A denied prompt falls back to the manual rows just as an explicit skip does,
+                // but it is never written down: a later grant is honoured.
+                shizukuSkipped = record.shizukuSkipped || shizukuPermissionDenied,
                 shizukuAutoEnableFailed = shizukuAutoEnableFailed,
             ),
         )
+
+    /** Whether the status card offers the manual Accessibility prompt or says Shizuku is on it. */
+    val statusCardMode: StatusCardMode
+        get() = ShizukuSetupPolicy.statusCardMode(
+            shizukuSignals(
+                gesturesEnabled = configuration.enabled,
+                // Only the cached facts here: this is read in composition, so it probes nothing.
+                accessibilityDone = status == ServiceStatus.WORKING,
+                batteryDone = batteryUnrestricted || record.batteryConfirmed,
+            ),
+        )
+
+    /**
+     * Everything the auto-enable and the card decide on, from the last read of the device.
+     * The live reads are passed in, so a caller that just probed is not second-guessed by a
+     * stale field.
+     */
+    private fun shizukuSignals(
+        gesturesEnabled: Boolean,
+        shizuku: ShizukuSetupStatus = shizukuStatus,
+        record: SetupRecord = this.record,
+        accessibilityDone: Boolean,
+        batteryDone: Boolean,
+    ): ShizukuSetupSignals = ShizukuSetupSignals(
+        gesturesEnabled = gesturesEnabled,
+        shizukuStatus = shizuku,
+        skipped = record.shizukuSkipped || shizukuPermissionDenied,
+        autoEnableFailed = shizukuAutoEnableFailed,
+        autoEnabling = shizukuAutoEnabling,
+        restrictedSettingsApply = RESTRICTED_SETTINGS_APPLY,
+        restrictedSettingsDone = !RESTRICTED_SETTINGS_APPLY ||
+            record.restrictedSettingsConfirmed ||
+            record.serviceEverEnabled ||
+            accessibilityDone,
+        accessibilityDone = accessibilityDone,
+        batteryDone = batteryDone,
+        hyperOs = hyperOs,
+    )
 
     private fun readShizukuStatus(): ShizukuSetupStatus = when (SystemShizukuGateway.availability()) {
         ShizukuAvailability.Available -> ShizukuSetupStatus.GRANTED
@@ -148,21 +205,30 @@ internal class AppModel(
     }
 
     fun refresh() {
-        usageAccess = hasUsageAccess(context)
-        assistant = readAssistant(context)
-        batteryUnrestricted = batteryUnrestricted(context)
-        // The Shizuku binder and the package manager are both slow enough to matter, so the
-        // grants are read beside the diagnostics and only then written back on the main thread.
+        // The Shizuku binder, the package manager, the settings providers and the assistant
+        // lookup are all slow enough to matter, so everything is read beside the diagnostics
+        // and only then written back on the main thread.
         scope.launch {
-            val (newDiagnostics, newShizukuStatus, newShizukuInstalled) = withContext(Dispatchers.IO) {
-                Triple(DiagnosticsCollector.collect(context), readShizukuStatus(), isShizukuInstalled(context))
+            val snapshot = withContext(Dispatchers.IO) {
+                RefreshSnapshot(
+                    diagnostics = DiagnosticsCollector.collect(context),
+                    shizukuStatus = readShizukuStatus(),
+                    shizukuInstalled = isShizukuInstalled(context),
+                    usageAccess = hasUsageAccess(context),
+                    assistant = readAssistant(context),
+                    batteryUnrestricted = batteryUnrestricted(context),
+                )
             }
-            diagnostics = newDiagnostics
-            shizukuStatus = newShizukuStatus
-            shizukuInstalled = newShizukuInstalled
+            diagnostics = snapshot.diagnostics
+            updateShizukuStatus(snapshot.shizukuStatus)
+            shizukuInstalled = snapshot.shizukuInstalled
+            usageAccess = snapshot.usageAccess
+            assistant = snapshot.assistant
+            batteryUnrestricted = snapshot.batteryUnrestricted
             // Both auto-obtainable grants landing is what proves the auto-enable worked. On
             // HyperOS the battery is a manual step, so only the service has to be live there.
-            if (HyperGestureAccessibilityService.isRunning() && (NavigationModeReader.isHyperOsDevice() || batteryUnrestricted)) {
+            // Off HyperOS an ungranted battery is a failure still being retried, not a stale one.
+            if (HyperGestureAccessibilityService.isRunning() && (hyperOs || batteryUnrestricted)) {
                 shizukuAutoEnableFailed = false
             }
             if (status != ServiceStatus.OFF && !record.serviceEverEnabled) {
@@ -172,6 +238,20 @@ internal class AppModel(
         }
         checkRecovery()
         scope.launch { AccessibilityAlert.refresh(context) }
+    }
+
+    /**
+     * Writes the status down and notices a permission granted outside the app. A "no" to the
+     * prompt, or a run that fell short, is stale once Shizuku is granted again, so the
+     * auto-enable is free to run and prove itself.
+     */
+    private fun updateShizukuStatus(status: ShizukuSetupStatus) {
+        if (status == ShizukuSetupStatus.GRANTED && previousShizukuStatus != ShizukuSetupStatus.GRANTED) {
+            shizukuPermissionDenied = false
+            shizukuAutoEnableFailed = false
+        }
+        shizukuStatus = status
+        previousShizukuStatus = status
     }
 
     fun reinstallOverlays() {
@@ -257,30 +337,34 @@ internal class AppModel(
     }
 
     fun useShizukuSetup() {
+        shizukuPermissionDenied = false
         shizukuAutoEnableFailed = false
         setFlag(SetupFlag.SHIZUKU_SKIPPED, false)
     }
 
     /** The prompt's answer decides: a yes starts the grants, a no shows the manual rows at once. */
     fun onShizukuPermissionResult(granted: Boolean) {
-        shizukuStatus = readShizukuStatus()
+        updateShizukuStatus(readShizukuStatus())
         if (granted) {
-            // The auto-enable reads the skip back from the repository, so an earlier "no" has to
-            // be cleared and persisted before it runs, or it would bail out on its own record.
+            // A yes is the auto-enable's own permission, and a failed run from before it is stale.
+            shizukuPermissionDenied = false
+            shizukuAutoEnableFailed = false
             scope.launch {
-                setupState.set(SetupFlag.SHIZUKU_SKIPPED, false)
                 checkRecovery()
                 applyShizukuSetup(forceRetry = true)
             }
         } else {
-            setFlag(SetupFlag.SHIZUKU_SKIPPED, true)
+            // In memory only: an explicit skip is the user's decision, a dismissed prompt is not,
+            // and granting Shizuku in its own app has to bring the auto-enable back.
+            shizukuPermissionDenied = true
         }
     }
 
     /**
      * Runs the whole auto-enable: restricted settings, the accessibility service, and off
-     * HyperOS the battery exemptions. It only starts once the two HyperOS switches are the
-     * user's own confirmations, because Shizuku cannot read them back.
+     * HyperOS the battery exemptions. It never waits for the HyperOS Autostart or Battery
+     * confirmations: Shizuku cannot read those back, and a permission granted before the app
+     * was opened must still be turned into a running service.
      */
     fun applyShizukuSetup(forceRetry: Boolean = false) {
         // The checks inside suspend on the record, so two callers could both get past them: the
@@ -288,52 +372,82 @@ internal class AppModel(
         if (shizukuSetupJob?.isActive == true) return
         shizukuSetupJob = scope.launch {
             if (shizukuAutoEnabling) return@launch
-            shizukuStatus = readShizukuStatus()
-            if (shizukuStatus != ShizukuSetupStatus.GRANTED) return@launch
-            val currentRecord = runCatching { setupState.record.first() }.getOrNull() ?: record
-            if (currentRecord.shizukuSkipped) return@launch
-            if (!forceRetry && shizukuAutoEnableFailed) return@launch
-            val hyperOs = NavigationModeReader.isHyperOsDevice()
-            val batteryDone = batteryUnrestricted(context) || currentRecord.batteryConfirmed
-            val manualFirstDone = !hyperOs || (currentRecord.autostartConfirmed && batteryDone)
-            if (!manualFirstDone) return@launch
-            val restrictedApplies = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            val restrictedDone = !restrictedApplies ||
-                currentRecord.restrictedSettingsConfirmed ||
-                currentRecord.serviceEverEnabled ||
-                DiagnosticsCollector.isAccessibilityServiceEnabled(context) ||
-                DiagnosticsCollector.isAccessibilityServiceSwitchedOn(context)
-            val accessibilityDone = HyperGestureAccessibilityService.isRunning()
-            val needsBattery = !hyperOs && !batteryDone
-            // Nothing the shell could grant is left, so no process is spent on one.
-            if (restrictedDone && accessibilityDone && !needsBattery) return@launch
+            // A manual off toggle, or the banking pause Control Center sets, is the user's own
+            // choice: turning Accessibility back on here would undo it behind their back.
+            val gesturesEnabled = try {
+                settings.configuration.first().enabled
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                configuration.enabled
+            }
+            val currentRecord = try {
+                setupState.record.first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                record
+            }
+            // The live instance and the exemption grant, not a snapshot of them.
+            val (liveStatus, serviceRunning, batteryGranted) = withContext(Dispatchers.IO) {
+                Triple(readShizukuStatus(), HyperGestureAccessibilityService.isRunning(), batteryUnrestricted(context))
+            }
+            updateShizukuStatus(liveStatus)
+            // A permission granted in the Shizuku app clears the prompt's "no" for good, and the
+            // signals are built after that so a retry is not blocked by a flag just cleared.
+            if (liveStatus == ShizukuSetupStatus.GRANTED) shizukuPermissionDenied = false
+            val signals = shizukuSignals(
+                gesturesEnabled = gesturesEnabled,
+                shizuku = liveStatus,
+                record = currentRecord,
+                accessibilityDone = serviceRunning,
+                batteryDone = batteryGranted || currentRecord.batteryConfirmed,
+            )
+            // Nothing the shell could grant is left, or nothing may run yet: no process is spent.
+            val plan = ShizukuSetupPolicy.decide(signals, forceRetry)
+            if (plan == null) {
+                // Nothing left the shell could grant, so a recorded failure is stale (e.g. the
+                // user confirmed Battery by hand after Accessibility already came up).
+                val withoutFailure = signals.copy(autoEnableFailed = false)
+                if (shizukuAutoEnableFailed &&
+                    ShizukuSetupPolicy.canAutoEnable(withoutFailure) &&
+                    ShizukuSetupPolicy.decide(withoutFailure) == null
+                ) {
+                    shizukuAutoEnableFailed = false
+                }
+                return@launch
+            }
 
             shizukuAutoEnabling = true
             shizukuAutoEnableFailed = false
             try {
                 val ok = withContext(Dispatchers.IO) {
                     recoveryRunner.grantSetupPermissions(
-                        restrictedSettingsApply = restrictedApplies,
-                        includeBattery = !hyperOs,
+                        restrictedSettingsApply = plan.needsRestricted,
+                        includeBattery = plan.needsBattery,
+                        // Rewriting the service list would drop one that is already live.
+                        includeAccessibility = plan.needsAccessibility,
                     )
                 }
                 if (!ok) {
                     shizukuAutoEnableFailed = true
                 } else {
-                    if (restrictedApplies) {
+                    if (plan.needsRestricted) {
                         setupState.set(SetupFlag.RESTRICTED_SETTINGS_CONFIRMED, true)
                     }
                     // Android binds the service a moment after the shell writes the setting, so
-                    // the live instance is polled briefly before calling the run a failure.
+                    // the live instance is polled before calling the run a failure. Nothing was
+                    // written when the service was already live, so there is nothing to wait for.
                     var serviceRunning = HyperGestureAccessibilityService.isRunning()
-                    repeat(SHIZUKU_SERVICE_POLLS) {
-                        if (!serviceRunning) {
-                            delay(SHIZUKU_SERVICE_POLL_MS)
-                            serviceRunning = HyperGestureAccessibilityService.isRunning()
-                        }
+                    var polls = 0
+                    while (plan.needsAccessibility && !serviceRunning && polls < SHIZUKU_SERVICE_POLLS) {
+                        delay(SHIZUKU_SERVICE_POLL_MS)
+                        serviceRunning = HyperGestureAccessibilityService.isRunning()
+                        polls++
                     }
-                    batteryUnrestricted = batteryUnrestricted(context)
-                    val batteryReady = hyperOs || batteryUnrestricted || currentRecord.batteryConfirmed
+                    val batteryNow = withContext(Dispatchers.IO) { batteryUnrestricted(context) }
+                    batteryUnrestricted = batteryNow
+                    val batteryReady = hyperOs || batteryNow || currentRecord.batteryConfirmed
                     if (!serviceRunning || !batteryReady) shizukuAutoEnableFailed = true
                 }
             } finally {
@@ -357,10 +471,14 @@ internal class AppModel(
     }
 
     fun requestShizukuPermission() {
-        if (Shizuku.pingBinder()) {
-            runCatching {
-                Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST)
-            }
+        if (!Shizuku.pingBinder()) {
+            // A dead binder leaves no prompt to answer, so the card has to say what is wrong.
+            refresh()
+            scope.launch { snackbar.showSnackbar(context.getString(R.string.recovery_status_unavailable)) }
+            return
+        }
+        runCatching {
+            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST)
         }
     }
 
@@ -387,21 +505,36 @@ internal class AppModel(
         HyperGestureAccessibilityService.running.collectLatest { running ->
             if (!running) delay(STOP_GRACE_MS)
             // A live service is the proof the auto-enable asked for, so a failure is stale now.
-            if (running) shizukuAutoEnableFailed = false
+            // Off HyperOS the run also grants the battery exemption, so a missing one still
+            // counts and clearing it there would retry on every collect, forever.
+            if (running && (hyperOs || batteryUnrestricted)) shizukuAutoEnableFailed = false
             refresh()
         }
     }
 }
 
 private const val STOP_GRACE_MS = 3_000L
-private const val SHIZUKU_SERVICE_POLLS = 17
-private const val SHIZUKU_SERVICE_POLL_MS = 150L
+private const val SHIZUKU_SERVICE_POLLS = 25
+private const val SHIZUKU_SERVICE_POLL_MS = 200L
+
+/** Android 13 greys the Accessibility switch out until restricted settings are allowed. */
+private val RESTRICTED_SETTINGS_APPLY = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 private val SHIZUKU_GATED_FLAGS = setOf(
     SetupFlag.AUTOSTART_CONFIRMED,
     SetupFlag.BATTERY_CONFIRMED,
     SetupFlag.SHIZUKU_SKIPPED,
 )
 internal const val SHIZUKU_PERMISSION_REQUEST = 8107
+
+/** Everything a resume reads off the device before any of it is shown. */
+private data class RefreshSnapshot(
+    val diagnostics: Diagnostics,
+    val shizukuStatus: ShizukuSetupStatus,
+    val shizukuInstalled: Boolean,
+    val usageAccess: Boolean,
+    val assistant: Assistant,
+    val batteryUnrestricted: Boolean,
+)
 
 /** Keeps the write scope across rotation; only cleared when the activity finishes. */
 internal class AppModelHost : ViewModel() {
@@ -422,6 +555,17 @@ internal fun rememberAppModel(): AppModel {
         )
     }
     LaunchedEffect(model) { model.observe() }
+    // The answer can arrive while the dialog has the activity paused, so the listener is held
+    // for as long as the model is: a dropped grant would leave the auto-enable unable to start.
+    DisposableEffect(model) {
+        val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
+            if (requestCode == SHIZUKU_PERMISSION_REQUEST) {
+                model.onShizukuPermissionResult(grantResult == PackageManager.PERMISSION_GRANTED)
+            }
+        }
+        Shizuku.addRequestPermissionResultListener(permissionListener)
+        onDispose { Shizuku.removeRequestPermissionResultListener(permissionListener) }
+    }
     // Settings changes everything here from another activity, so it is read again on resume.
     LifecycleResumeEffect(model) {
         model.refresh()
@@ -434,18 +578,11 @@ internal fun rememberAppModel(): AppModel {
             model.refresh()
             model.checkRecovery()
         }
-        val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-            if (requestCode == SHIZUKU_PERMISSION_REQUEST) {
-                model.onShizukuPermissionResult(grantResult == PackageManager.PERMISSION_GRANTED)
-            }
-        }
         Shizuku.addBinderReceivedListenerSticky(binderListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
-        Shizuku.addRequestPermissionResultListener(permissionListener)
         onPauseOrDispose {
             Shizuku.removeBinderReceivedListener(binderListener)
             Shizuku.removeBinderDeadListener(binderDeadListener)
-            Shizuku.removeRequestPermissionResultListener(permissionListener)
         }
     }
     return model
