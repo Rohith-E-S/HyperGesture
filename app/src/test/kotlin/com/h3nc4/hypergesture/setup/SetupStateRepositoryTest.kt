@@ -42,6 +42,7 @@ class SetupStateRepositoryTest {
             SetupFlag.RESTRICTED_SETTINGS_CONFIRMED to SetupRecord::restrictedSettingsConfirmed,
             SetupFlag.BATTERY_CONFIRMED to SetupRecord::batteryConfirmed,
             SetupFlag.AUTOSTART_CONFIRMED to SetupRecord::autostartConfirmed,
+            SetupFlag.SHIZUKU_SKIPPED to SetupRecord::shizukuSkipped,
         )
         assertEquals(SetupFlag.entries.toSet(), expected.keys)
         for ((flag, field) in expected) {
@@ -65,6 +66,14 @@ class SetupStateRepositoryTest {
         repository.set(SetupFlag.TILE_ADDED, true)
         assertEquals(SetupRecord(tileAdded = true), record())
         repository.set(SetupFlag.TILE_ADDED, false)
+        assertEquals(SetupRecord(), record())
+    }
+
+    @Test
+    fun `skipping shizuku is remembered on its own`() = runBlocking {
+        repository.set(SetupFlag.SHIZUKU_SKIPPED, true)
+        assertEquals(SetupRecord(shizukuSkipped = true), record())
+        repository.set(SetupFlag.SHIZUKU_SKIPPED, false)
         assertEquals(SetupRecord(), record())
     }
 }

@@ -35,6 +35,7 @@ import com.h3nc4.hypergesture.navigation.EnableRequestOutcome
 import com.h3nc4.hypergesture.setup.SetupFlag
 import com.h3nc4.hypergesture.setup.SetupItem
 import com.h3nc4.hypergesture.setup.SetupStep
+import com.h3nc4.hypergesture.setup.ShizukuSetupStatus
 import com.h3nc4.hypergesture.setup.StepState
 import com.h3nc4.hypergesture.setup.TileAddOutcome
 
@@ -96,6 +97,7 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
     val context = LocalContext.current
     items.forEach { item ->
         when (item.step) {
+            SetupStep.SHIZUKU -> ShizukuRow(item = item, model = model)
             SetupStep.RESTRICTED_SETTINGS -> StepRow(
                 item = item,
                 title = R.string.step_restricted,
@@ -160,15 +162,64 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
 }
 
 @Composable
+private fun ShizukuRow(item: SetupItem, model: AppModel) {
+    val context = LocalContext.current
+    val skipped = item.state == StepState.UNAVAILABLE
+    val failed = item.state == StepState.DONE && model.shizukuAutoEnableFailed
+    val toDo = item.state == StepState.TO_DO
+    val unavailable = model.shizukuStatus == ShizukuSetupStatus.UNAVAILABLE
+    StepRow(
+        item = item,
+        title = R.string.step_shizuku,
+        pending = when {
+            model.shizukuAutoEnabling -> R.string.step_shizuku_applying
+            !toDo -> R.string.step_shizuku_body
+            unavailable && !model.shizukuInstalled -> R.string.step_shizuku_body
+            unavailable -> R.string.step_shizuku_stopped_body
+            model.shizukuStatus == ShizukuSetupStatus.PERMISSION_REQUIRED -> R.string.step_shizuku_grant_body
+            else -> R.string.step_shizuku_body
+        },
+        done = if (failed) R.string.step_shizuku_failed else R.string.step_shizuku_done,
+        unavailable = R.string.step_shizuku_skipped,
+        // Nothing is offered while a run is in flight, so the row cannot be raced or re-entered.
+        open = when {
+            model.shizukuAutoEnabling -> null
+            skipped -> R.string.action_use_shizuku to { model.useShizukuSetup() }
+            failed -> R.string.action_retry to { model.applyShizukuSetup(forceRetry = true) }
+            !toDo -> null
+            // Nothing to point the user at, so the way out is to go manual.
+            unavailable && !model.shizukuInstalled ->
+                R.string.action_continue_without_shizuku to { model.skipShizukuSetup() }
+            unavailable -> R.string.action_open_shizuku to { openShizuku(context) }
+            model.shizukuStatus == ShizukuSetupStatus.PERMISSION_REQUIRED ->
+                R.string.action_grant to { model.requestShizukuPermission() }
+            else -> R.string.action_apply to { model.applyShizukuSetup(forceRetry = true) }
+        },
+        // Skipping is the fallback the manual steps offer, so it stays beside the Shizuku action.
+        secondaryAction = when {
+            model.shizukuAutoEnabling -> null
+            failed -> R.string.action_skip to { model.skipShizukuSetup() }
+            !toDo -> null
+            unavailable && !model.shizukuInstalled -> null
+            else -> R.string.action_skip to { model.skipShizukuSetup() }
+        },
+        actionVisible = true,
+    )
+}
+
+@Composable
 private fun StepRow(
     item: SetupItem,
     title: Int,
     pending: Int,
     done: Int? = null,
+    unavailable: Int = R.string.status_navigation_unavailable_body,
     confirmed: Boolean = false,
     onConfirm: ((Boolean) -> Unit)? = null,
     outcome: String? = null,
     open: Pair<Int, () -> Unit>? = null,
+    secondaryAction: Pair<Int, () -> Unit>? = null,
+    actionVisible: Boolean = item.state == StepState.TO_DO || item.state == StepState.UNVERIFIED,
 ) {
     val supporting = when (item.state) {
         StepState.DONE -> when {
@@ -177,9 +228,13 @@ private fun StepRow(
             else -> null
         }
         StepState.LOCKED -> stringResource(
-            if (item.waitsOn == SetupStep.TILE) R.string.step_waits_on_tile else R.string.step_waits_on_accessibility,
+            when (item.waitsOn) {
+                SetupStep.TILE -> R.string.step_waits_on_tile
+                SetupStep.AUTOSTART, SetupStep.BATTERY -> R.string.step_waits_on_manual
+                else -> R.string.step_waits_on_accessibility
+            },
         )
-        StepState.UNAVAILABLE -> stringResource(R.string.status_navigation_unavailable_body)
+        StepState.UNAVAILABLE -> stringResource(unavailable)
         StepState.TO_DO, StepState.UNVERIFIED -> stringResource(pending)
     }
     val (chip, tone) = when (item.state) {
@@ -189,14 +244,14 @@ private fun StepRow(
         StepState.LOCKED -> R.string.chip_locked to Tone.NEUTRAL
         StepState.UNAVAILABLE -> R.string.chip_unavailable to Tone.NEUTRAL
     }
-    val actionable = item.state == StepState.TO_DO || item.state == StepState.UNVERIFIED
+    val actionable = actionVisible && (open != null || onConfirm != null || secondaryAction != null)
     val undoable = item.state == StepState.DONE && confirmed && onConfirm != null
     InfoRow(
         title = stringResource(title),
         supporting = listOfNotNull(supporting, outcome).joinToString("\n").ifEmpty { null },
         trailing = { StatusChip(stringResource(chip), tone) },
         actions = when {
-            actionable && (open != null || onConfirm != null) -> {
+            actionable -> {
                 {
                     open?.let { (label, action) ->
                         OutlinedButton(onClick = action) { Text(stringResource(label)) }
@@ -205,6 +260,9 @@ private fun StepRow(
                         TextButton(onClick = { onConfirm(true) }) {
                             Text(stringResource(R.string.action_i_did_it))
                         }
+                    }
+                    secondaryAction?.let { (label, action) ->
+                        TextButton(onClick = action) { Text(stringResource(label)) }
                     }
                 }
             }

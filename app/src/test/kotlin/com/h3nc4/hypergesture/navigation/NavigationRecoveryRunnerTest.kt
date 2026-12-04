@@ -500,6 +500,119 @@ class NavigationRecoveryRunnerTest {
     }
 
     @Test
+    fun `setup permissions grant restricted settings only where the platform has them`() {
+        val withRestricted = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = false,
+        )
+        assertTrue(withRestricted.contains("appops set com.h3nc4.hypergesture ACCESS_RESTRICTED_SETTINGS allow"))
+        assertTrue(withRestricted.contains("appops write-settings"))
+        assertTrue(
+            "the app-op is what unblocks the switch, so it lands before the service write",
+            withRestricted.indexOf("ACCESS_RESTRICTED_SETTINGS") <
+                withRestricted.indexOf("settings put secure enabled_accessibility_services"),
+        )
+
+        val withoutRestricted = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = false,
+            includeBattery = false,
+        )
+        assertFalse(withoutRestricted.contains("ACCESS_RESTRICTED_SETTINGS"))
+        assertFalse(withoutRestricted.contains("appops write-settings"))
+    }
+
+    @Test
+    fun `setup permissions grant the battery exemptions only off HyperOS`() {
+        val withBattery = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = true,
+        )
+        assertTrue(withBattery.contains("dumpsys deviceidle whitelist +com.h3nc4.hypergesture"))
+        assertTrue(withBattery.contains("appops set com.h3nc4.hypergesture RUN_ANY_IN_BACKGROUND allow"))
+        assertTrue(withBattery.contains("appops set com.h3nc4.hypergesture RUN_IN_BACKGROUND allow"))
+        assertTrue(withBattery.contains("am set-standby-bucket com.h3nc4.hypergesture active"))
+
+        val withoutBattery = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = false,
+        )
+        assertFalse(withoutBattery.contains("deviceidle"))
+        assertFalse(withoutBattery.contains("RUN_ANY_IN_BACKGROUND"))
+        assertFalse(withoutBattery.contains("RUN_IN_BACKGROUND"))
+        assertFalse(withoutBattery.contains("standby-bucket"))
+    }
+
+    @Test
+    fun `setup permissions take a cached service entry out before putting it back`() {
+        val script = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = true,
+        )
+
+        val strip = script.indexOf("settings put secure enabled_accessibility_services \"${'$'}without_self\"")
+        val reAdd = script.indexOf("settings put secure enabled_accessibility_services \"${'$'}new_curr\"")
+        assertTrue("the strip only happens for an entry that is already enabled", script.contains("case \":${'$'}curr:\" in"))
+        assertTrue(strip > 0)
+        assertTrue("the cached entry comes out before it goes back in", strip < reAdd)
+        assertTrue("a failed strip counts against the setup", script.substring(strip, reAdd).contains("|| setup_failed=1"))
+        assertTrue(script.contains("settings put secure accessibility_enabled 0"))
+        assertTrue(script.contains("settings put secure accessibility_enabled 1 || setup_failed=1"))
+        assertTrue(script.contains("echo \"SETUP_GRANTS=${'$'}((1 - setup_failed))\""))
+        assertTrue(script.endsWith("exit ${'$'}setup_failed"))
+    }
+
+    @Test
+    fun `grantSetupPermissions skips the shell when Shizuku is unavailable`() = runBlocking {
+        val f = Fixture(this)
+        f.gateway.availability = ShizukuAvailability.BinderDown
+
+        assertFalse(f.runner.grantSetupPermissions(restrictedSettingsApply = true, includeBattery = true))
+
+        f.gateway.availability = ShizukuAvailability.PermissionDenied
+        assertFalse(f.runner.grantSetupPermissions(restrictedSettingsApply = true, includeBattery = true))
+
+        assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `grantSetupPermissions runs the setup script the flags ask for`() = runBlocking {
+        val f = Fixture(this)
+        f.shell.result = CommandResult(exitCode = 0, output = "noise\nSETUP_GRANTS=1\n")
+
+        assertTrue(f.runner.grantSetupPermissions(restrictedSettingsApply = true, includeBattery = false))
+
+        val script = f.shell.commands.single()
+        assertTrue(script.contains("ACCESS_RESTRICTED_SETTINGS"))
+        assertTrue(script.contains("settings put secure enabled_accessibility_services"))
+        assertFalse("HyperOS battery is handled by hand before Shizuku", script.contains("deviceidle"))
+    }
+
+    @Test
+    fun `grantSetupPermissions needs a successful exit and the positive marker`() = runBlocking {
+        val f = Fixture(this)
+
+        f.shell.result = CommandResult(exitCode = 0, output = "")
+        assertFalse("a missing marker is not success", f.runner.grantSetupPermissions(true, false))
+
+        f.shell.result = CommandResult(exitCode = 0, output = "SETUP_GRANTS=0")
+        assertFalse(f.runner.grantSetupPermissions(true, false))
+
+        f.shell.result = CommandResult(exitCode = 1, output = "SETUP_GRANTS=1")
+        assertFalse("a non-zero exit fails even with the marker", f.runner.grantSetupPermissions(true, false))
+
+        f.shell.result = CommandResult(exitCode = -1, output = "Timed out", timedOut = true)
+        assertFalse(f.runner.grantSetupPermissions(true, false))
+
+        f.shell.onExec = { throw IllegalStateException("shizuku died") }
+        assertFalse(f.runner.grantSetupPermissions(true, false))
+    }
+
+    @Test
     fun `cancellation propagates out of the shell`() = runBlocking {
         val f = Fixture(this)
         val entered = CompletableDeferred<Unit>()
