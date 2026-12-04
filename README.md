@@ -24,12 +24,25 @@ Use the **Use gestures** toggle on Home—or the **HyperGesture** Control Center
 **If a banking or payment app blocks payments due to an active accessibility service, tap the Control Center tile before opening such apps; with Shizuku enabled, it also disables the accessibility service and re-enables both on the next tap.**
 
 
-## Install
+## Install & setup
 
-1. Install `hypergesture.apk` from [the latest release](https://github.com/Rohith-E-S/HyperGesture/releases/latest).
-2. Allow restricted settings under **Settings › Apps › HyperGesture › ⋮ › Allow restricted settings**.
-3. Enable **HyperGesture** under **Settings › Accessibility**.
-4. Open your shizuku and Give authorisation to HyperGesture.
+**[Shizuku](https://shizuku.rikka.app/download/) is the recommended way to set up HyperGesture.** Start it once (wireless debugging is enough, no computer needed) and the app enables its own permissions instead of sending you through the system menus: restricted settings, accessibility, and off HyperOS the battery exemption. Shizuku is also what powers the two optional extras—**navigation bar recovery** on HyperOS and the **1-tap accessibility pause** for banking apps.
+
+### Recommended: with Shizuku
+
+1. Install `hypergesture.apk` from [the latest release](https://github.com/Rohith-E-S/HyperGesture/releases/latest) and open HyperGesture.
+2. On HyperOS, allow **Autostart** and set **Battery: no restrictions** first—HyperOS does not let Shizuku change either of those two. On any other Android, setup starts straight at Shizuku.
+3. Grant **Use Shizuku** when prompted. HyperGesture then turns on **Allow restricted settings** (Android 13+) and **Accessibility** by itself, plus the battery optimization exemption off HyperOS.
+
+### Without Shizuku: manual setup
+
+Tap **Skip** (or **Continue without Shizuku**) and do the same steps by hand:
+
+1. Allow restricted settings under **Settings › Apps › HyperGesture › ⋮ › Allow restricted settings**. The Accessibility switch stays greyed out until you do.
+2. Enable **HyperGesture** under **Settings › Accessibility**.
+3. Off HyperOS, set **Battery: no restrictions** in App info.
+
+Either way, add the **HyperGesture** Control Center tile and, on HyperOS, leave **Navigation setting recovery (Shizuku)** on if you want the 3-button bar to stay hidden.
 
 If HyperOS stops the service after a reboot, allow notifications for a quick **Gestures are off** shortcut, or check **Troubleshooting** in the app.
 
