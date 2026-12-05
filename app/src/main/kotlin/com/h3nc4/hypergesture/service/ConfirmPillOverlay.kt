@@ -33,6 +33,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.ConfirmPill
 import kotlin.math.ceil
 
@@ -50,7 +51,7 @@ internal class ConfirmPillOverlay(
 
     private var fade: ValueAnimator? = null
 
-    fun install() {
+    fun install(): Boolean {
         val outlinePx = OUTLINE_DP * geometry.density
         val params = WindowManager.LayoutParams(
             ceil(ConfirmPill.WIDTH_DP * geometry.density + 2 * outlinePx).toInt(),
@@ -70,7 +71,11 @@ internal class ConfirmPillOverlay(
         runCatching {
             windowManager.addView(view, params)
             attached = true
-        }.onFailure { Log.e(TAG, "Could not add confirm pill", it) }
+        }.onFailure {
+            Log.e(TAG, "Could not add confirm pill", it)
+            FailureLog.record(context, "add confirm pill", it)
+        }
+        return attached
     }
 
     fun remove() {
@@ -135,6 +140,11 @@ internal class ConfirmPillOverlay(
 
     @SuppressLint("ViewConstructor")
     private class PillView(context: Context, density: Float) : View(context) {
+
+        init {
+            // Decorative only: keep the blank pill out of accessibility traversal.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
 
         var dark = false
 

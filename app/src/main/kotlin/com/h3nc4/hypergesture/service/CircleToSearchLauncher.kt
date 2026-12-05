@@ -37,12 +37,15 @@ internal object CircleToSearchLauncher {
     private const val DESCRIPTOR = "com.android.internal.app.IVoiceInteractionManagerService"
 
     // The third method of IVoiceInteractionManagerService.aidl. Reading the stub's
-    // TRANSACTION_ field instead would be blocked hidden-API reflection.
-    // Fragile by construction: the number assumes the AIDL method order. If the framework
-    // inserts a method ahead of it, this code points at the wrong method and the call
-    // misbehaves. [hasExpectedDescriptor] guards against talking to the wrong service
-    // altogether, but cannot detect a shifted index inside the right one.
-    private const val SHOW_SESSION_FROM_SESSION = IBinder.FIRST_CALL_TRANSACTION + 2
+    // TRANSACTION_ field is usually blocked hidden-API reflection, so the hardcoded
+    // code is only a fallback — and only through API 36, the last version it is proven
+    // on. On newer versions an unresolvable code fails instead of transacting blindly:
+    // [hasExpectedDescriptor] proves the service identity but cannot detect a shifted
+    // AIDL method order inside the right service.
+    private const val TRANSACTION_FIELD = "TRANSACTION_showSessionFromSession"
+    private const val STUB_CLASS = "com.android.internal.app.IVoiceInteractionManagerService\$Stub"
+
+    internal const val LAST_SDK_WITH_KNOWN_TRANSACTION_CODE = 36
 
     // ActivityManager.INVOCATION_TIME_MS_KEY, as SystemUI's AssistManager sets it.
     private const val INVOCATION_TIME_MS_KEY = "invocation_time_ms"
@@ -55,6 +58,17 @@ internal object CircleToSearchLauncher {
 
     /** Tries [vendorTag] before the app's own tag. Returns null on success, otherwise why not. */
     fun launch(context: Context, vendorTag: String?): String? {
+        val transactionCode = resolveTransactionCode(
+            sdkInt = Build.VERSION.SDK_INT,
+            reflectedCode = reflectedTransactionCode(),
+        )
+        if (transactionCode == null) {
+            val message = "unsupported Android API ${Build.VERSION.SDK_INT}: reflective " +
+                "$TRANSACTION_FIELD unavailable and the hardcoded transaction is only proven " +
+                "through API $LAST_SDK_WITH_KNOWN_TRANSACTION_CODE"
+            Log.w(TAG, "Circle to Search: $message")
+            return "Circle to Search: $message"
+        }
         val service = runCatching { voiceInteractionService() }.getOrElse {
             Log.w(TAG, "Circle to Search: voice interaction service unavailable", it)
             return "service unavailable (${it.javaClass.simpleName})"
@@ -67,7 +81,7 @@ internal object CircleToSearchLauncher {
 
         var lastProblem = "refused by the assistant"
         for (tag in tags) {
-            val shown = runCatching { showSessionFromSession(service, sessionArgs(), tag) }
+            val shown = runCatching { showSessionFromSession(service, sessionArgs(), tag, transactionCode) }
                 .getOrElse {
                     Log.w(TAG, "Circle to Search: showSessionFromSession threw (tag=$tag)", it)
                     lastProblem = "${it.javaClass.simpleName}: ${it.message}"
@@ -76,6 +90,37 @@ internal object CircleToSearchLauncher {
             if (shown) return null
         }
         return "$lastProblem. Is Google the default digital assistant?"
+    }
+
+    /**
+     * The transaction to call, or null to refuse the launch. A reflected code wins on any
+     * SDK; the hardcoded code is trusted only through [LAST_SDK_WITH_KNOWN_TRANSACTION_CODE].
+     */
+    internal fun resolveTransactionCode(sdkInt: Int, reflectedCode: Int?): Int? {
+        if (reflectedCode != null && reflectedCode >= IBinder.FIRST_CALL_TRANSACTION) {
+            return reflectedCode
+        }
+        return if (sdkInt <= LAST_SDK_WITH_KNOWN_TRANSACTION_CODE) {
+            IBinder.FIRST_CALL_TRANSACTION + 2
+        } else {
+            null
+        }
+    }
+
+    // Best effort: the stub class is internal and hidden-API enforcement usually blocks
+    // the field, in which case callers fall back to [resolveTransactionCode]'s SDK gate.
+    @SuppressLint("PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi")
+    private fun reflectedTransactionCode(): Int? {
+        val publicCode = runCatching {
+            Class.forName(STUB_CLASS).getField(TRANSACTION_FIELD).getInt(null)
+        }.getOrNull()
+        if (publicCode != null && publicCode >= IBinder.FIRST_CALL_TRANSACTION) return publicCode
+        return runCatching {
+            Class.forName(STUB_CLASS)
+                .getDeclaredField(TRANSACTION_FIELD)
+                .apply { isAccessible = true }
+                .getInt(null)
+        }.getOrNull()?.takeIf { it >= IBinder.FIRST_CALL_TRANSACTION }
     }
 
     private fun sessionArgs() = Bundle().apply {
@@ -93,7 +138,7 @@ internal object CircleToSearchLauncher {
             ?: error("no '$VOICE_INTERACTION_SERVICE' service")
     }
 
-    // Asks the binder for its interface string before calling a hardcoded transaction: a
+    // Asks the binder for its interface string before calling the session transaction: a
     // wrong service must never be transacted on. A mismatch is logged and aborts the
     // launch rather than risking an unrelated method.
     private fun hasExpectedDescriptor(service: IBinder): Boolean {
@@ -122,7 +167,7 @@ internal object CircleToSearchLauncher {
 
     // Written by hand so no hidden interface is resolved. The AIDL layout is token, typed
     // Bundle, flags, then the attribution tag since Android 14.
-    private fun showSessionFromSession(service: IBinder, args: Bundle, tag: String?): Boolean {
+    private fun showSessionFromSession(service: IBinder, args: Bundle, tag: String?, transactionCode: Int): Boolean {
         if (!hasExpectedDescriptor(service)) return false
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -138,7 +183,7 @@ internal object CircleToSearchLauncher {
                     VoiceInteractionSession.SHOW_SOURCE_ASSIST_GESTURE,
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) data.writeString(tag)
-            service.transact(SHOW_SESSION_FROM_SESSION, data, reply, 0)
+            service.transact(transactionCode, data, reply, 0)
             reply.readException()
             return reply.readInt() != 0
         } finally {

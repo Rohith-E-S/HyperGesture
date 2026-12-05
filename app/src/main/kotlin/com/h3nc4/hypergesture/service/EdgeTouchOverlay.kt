@@ -69,6 +69,8 @@ internal class EdgeTouchOverlay(
 
     private val strips = mutableMapOf<ScreenEdge, View>()
 
+    private val installState = OverlayInstallState()
+
     private val bellies = mutableMapOf<ScreenEdge, BackBellyOverlay>()
 
     private var streamHeld = false
@@ -102,7 +104,10 @@ internal class EdgeTouchOverlay(
         remove()
         confirmation.configure(configuration.landscapeConfirmEnabled, geometry.landscape)
         if (configuration.landscapeConfirmEnabled && geometry.landscape) {
-            pill = ConfirmPillOverlay(context, windowManager, geometry).also { it.install() }
+            val pillOverlay = ConfirmPillOverlay(context, windowManager, geometry)
+            // A failed pill is already routed to FailureLog by the pill overlay; drop the
+            // reference so syncPill does not try to show a window that never attached.
+            pill = pillOverlay.takeIf { it.install() }
         }
         syncPill()
 
@@ -111,6 +116,7 @@ internal class EdgeTouchOverlay(
             if (configuration.rightEdgeBackEnabled) add(ScreenEdge.RIGHT)
             add(ScreenEdge.BOTTOM)
         }
+        installState.reset(edges.toSet())
 
         for (edge in edges) {
             if (edge != ScreenEdge.BOTTOM) {
@@ -138,6 +144,7 @@ internal class EdgeTouchOverlay(
         pill?.remove()
         pill = null
         pillVisible = false
+        installState.clear()
         // Detaching kills any in-flight stream, so its UP never arrives to release the
         // hold; without this reset, freshly installed strips start out inert.
         streamHeld = false
@@ -171,6 +178,7 @@ internal class EdgeTouchOverlay(
         runCatching {
             windowManager.addView(view, params)
             strips[edge] = view
+            installState.recordInstalled(edge)
             Log.i(TAG, "strip $edge installed ${params.width}x${params.height} geometry=$geometry")
             // Keep the platform's own back gesture off these pixels.
             view.post {
@@ -180,6 +188,7 @@ internal class EdgeTouchOverlay(
                 }
             }
         }.onFailure {
+            installState.recordFailed(edge)
             Log.e(TAG, "Could not add $edge strip", it)
             FailureLog.record(context, "add $edge strip", it)
         }
@@ -279,9 +288,26 @@ internal class EdgeTouchOverlay(
         Log.d(TAG, "stream released; strips interactive again")
     }
 
-    fun isInstalled(): Boolean = strips.isNotEmpty()
+    /** True only when every expected strip attached; a missing BOTTOM must not read as working. */
+    fun isInstalled(): Boolean = installState.isFullyInstalled()
 
-    fun isInteractive(): Boolean = !streamHeld && strips.isNotEmpty()
+    fun isInteractive(): Boolean = !streamHeld && isInstalled()
+
+    /** Edges whose strip attached on the last [install]. */
+    fun installedEdges(): Set<ScreenEdge> = installState.installedEdges()
+
+    /** Expected edges whose strip failed to attach on the last [install]. */
+    fun failedEdges(): Set<ScreenEdge> = installState.failedEdges()
+
+    /** Edges the last [install] set out to attach, respecting the side-edge toggles. */
+    fun expectedEdges(): Set<ScreenEdge> = installState.expectedEdges()
+
+    /** Updates haptics on live strips so a haptics-only change needs no window rebuild. */
+    fun setHapticsEnabled(enabled: Boolean) {
+        strips.values.forEach { view ->
+            (view as? TouchCaptureView)?.setHapticsEnabled(enabled)
+        }
+    }
 
     /** Lets touches reach the system gesture / navigation bar while an app is pinned. */
     fun bypassBottomTemporarily(durationMs: Long = PINNED_BYPASS_MS) {
@@ -316,7 +342,7 @@ internal class EdgeTouchOverlay(
         context: Context,
         private val edge: ScreenEdge,
         private val tracker: GestureTracker,
-        private val hapticsEnabled: Boolean,
+        private var hapticsEnabled: Boolean,
         private val belly: BackBellyOverlay?,
         private val onStreamStart: () -> Unit,
         private val admit: (GestureAction) -> Boolean,
@@ -336,6 +362,8 @@ internal class EdgeTouchOverlay(
 
         init {
             setBackgroundColor(Color.TRANSPARENT)
+            // Decorative edge capture only: keep the blank strip out of accessibility traversal.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
 
         // Nothing here to click: a real tap is replayed to the app underneath instead.
@@ -462,6 +490,10 @@ internal class EdgeTouchOverlay(
             cancelHold()
         }
 
+        fun setHapticsEnabled(enabled: Boolean) {
+            hapticsEnabled = enabled
+        }
+
         // Both timers, since a long press left scheduled past the end of a touch would fire on it.
         private fun cancelHold() {
             removeCallbacks(holdRunnable)
@@ -510,4 +542,41 @@ internal class EdgeTouchOverlay(
 
         const val PINNED_BYPASS_MS = 4_000L
     }
+}
+
+/**
+ * Per-edge outcome of the last install attempt, kept separate from the live strip map so a
+ * partial install stays visible instead of reading as "installed" because any strip attached.
+ */
+internal class OverlayInstallState {
+
+    private var expected: Set<ScreenEdge> = emptySet()
+    private val installed = mutableSetOf<ScreenEdge>()
+    private val failed = mutableSetOf<ScreenEdge>()
+
+    fun reset(expectedEdges: Set<ScreenEdge>) {
+        expected = expectedEdges
+        installed.clear()
+        failed.clear()
+    }
+
+    fun clear() = reset(emptySet())
+
+    fun recordInstalled(edge: ScreenEdge) {
+        installed += edge
+        failed -= edge
+    }
+
+    fun recordFailed(edge: ScreenEdge) {
+        failed += edge
+        installed -= edge
+    }
+
+    fun installedEdges(): Set<ScreenEdge> = installed.toSet()
+
+    fun failedEdges(): Set<ScreenEdge> = failed.toSet()
+
+    fun expectedEdges(): Set<ScreenEdge> = expected
+
+    fun isFullyInstalled(): Boolean = expected.isNotEmpty() && failed.isEmpty() && installed == expected
 }
