@@ -19,6 +19,8 @@ package com.h3nc4.hypergesture.update
 
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -30,6 +32,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
 
 private const val TAG = "HyperGesture"
@@ -39,6 +42,14 @@ private const val BUFFER_BYTES = 64 * 1024
 
 /** A release answer is a few kilobytes; anything past this is not one. */
 private const val MAX_RELEASE_BYTES = 2 * 1024 * 1024
+
+/**
+ * The APK is tens of MB, so 256 MiB leaves generous headroom for growth while bounding what a
+ * bad or hostile asset response can write to storage. A download also gets a total deadline,
+ * since the per-read timeout alone lets a slow drip run forever.
+ */
+internal const val MAX_APK_BYTES: Long = 256L * 1024 * 1024
+internal const val MAX_APK_DOWNLOAD_MS: Long = 10L * 60 * 1000
 
 internal const val LATEST_RELEASE_URL =
     "https://api.github.com/repos/Rohith-E-S/HyperGesture/releases/latest"
@@ -144,7 +155,7 @@ internal class ProgressMeter(private val total: Long) {
     /** Whether [percent] moved, so progress goes out once per step rather than per buffer. */
     fun add(bytes: Int): Boolean {
         written += bytes
-        val next = if (total > 0) (written * 100 / total).toInt() else null
+        val next = if (total > 0) (written * 100 / total).toInt().coerceAtMost(100) else null
         val moved = !started || next != percent
         started = true
         percent = next
@@ -157,6 +168,9 @@ internal class HttpApkDownloader(
     private val directory: File,
     private val transport: HttpTransport,
     private val progressContext: CoroutineContext,
+    private val maxBytes: Long = MAX_APK_BYTES,
+    private val downloadTimeoutMs: Long = MAX_APK_DOWNLOAD_MS,
+    private val nanoClock: () -> Long = System::nanoTime,
 ) : ApkDownloader {
 
     override suspend fun download(asset: ReleaseAsset, onProgress: (Int?) -> Unit): DownloadResult = withContext(Dispatchers.IO) {
@@ -174,34 +188,55 @@ internal class HttpApkDownloader(
         result
     }
 
-    private suspend fun fetch(asset: ReleaseAsset, file: File, onProgress: (Int?) -> Unit): DownloadResult = followRedirects(transport, asset.downloadUrl, "application/octet-stream").use { response ->
-        if (response.code != 200) return DownloadResult.Failed("HTTP ${response.code}")
-        val meter = ProgressMeter(asset.size.takeIf { it > 0 } ?: response.contentLength)
-        val actual = copyHashing(response.body(), file) { bytes ->
-            if (meter.add(bytes)) withContext(progressContext) { onProgress(meter.percent) }
+    private suspend fun fetch(asset: ReleaseAsset, file: File, onProgress: (Int?) -> Unit): DownloadResult {
+        // Fail fast on a declared size over the cap, before the request is even made.
+        if (asset.size > maxBytes) {
+            return DownloadResult.Failed("apk too large: declared ${asset.size} bytes exceeds $maxBytes")
         }
-        when (asset.sha256) {
-            null -> DownloadResult.Ok(file, verified = false)
-            actual -> DownloadResult.Ok(file, verified = true)
-            else -> DownloadResult.ChecksumMismatch
+        return followRedirects(transport, asset.downloadUrl, "application/octet-stream").use { response ->
+            if (response.code != 200) return@use DownloadResult.Failed("HTTP ${response.code}")
+            if (response.contentLength > maxBytes) {
+                return@use DownloadResult.Failed("apk too large: declared ${response.contentLength} bytes exceeds $maxBytes")
+            }
+            val declared = asset.size.takeIf { it > 0 } ?: response.contentLength.takeIf { it > 0 } ?: -1L
+            val meter = ProgressMeter(declared)
+            val deadlineNanos = nanoClock() + TimeUnit.MILLISECONDS.toNanos(downloadTimeoutMs)
+            val (actualHash, actualBytes) = copyHashing(response.body(), file, deadlineNanos) { bytes ->
+                if (meter.add(bytes)) withContext(progressContext) { onProgress(meter.percent) }
+            }
+            if (declared > 0 && actualBytes != declared) {
+                return@use DownloadResult.Failed("apk size mismatch: expected $declared bytes, got $actualBytes")
+            }
+            when (asset.sha256) {
+                null -> DownloadResult.Ok(file, verified = false)
+                actualHash -> DownloadResult.Ok(file, verified = true)
+                else -> DownloadResult.ChecksumMismatch
+            }
         }
     }
 
-    private suspend fun copyHashing(input: InputStream, file: File, onChunk: suspend (Int) -> Unit): String {
+    /** Streams at most [maxBytes] and no longer than the deadline; over either aborts the copy. */
+    private suspend fun copyHashing(input: InputStream, file: File, deadlineNanos: Long, onChunk: suspend (Int) -> Unit): Pair<String, Long> {
         val digest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
         input.use { source ->
             file.outputStream().use { output ->
                 val buffer = ByteArray(BUFFER_BYTES)
-                var read = source.read(buffer)
-                while (read >= 0) {
+                while (true) {
+                    val read = source.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > maxBytes) throw IOException("apk too large: exceeds $maxBytes bytes")
+                    // Subtraction keeps the comparison correct when nanoTime wraps.
+                    if (nanoClock() - deadlineNanos > 0) throw IOException("apk download timed out")
                     output.write(buffer, 0, read)
                     digest.update(buffer, 0, read)
                     onChunk(read)
-                    read = source.read(buffer)
+                    currentCoroutineContext().ensureActive()
                 }
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
+        return digest.digest().joinToString("") { "%02x".format(it) } to total
     }
 
     // A file left behind is harmless, since the next download clears the directory first.
