@@ -69,7 +69,7 @@ android {
                 storePassword = keystorePassword
                 keyAlias = System.getenv("KEYSTORE_ALIAS") ?: "hypergesture"
                 keyPassword = System.getenv("KEYSTORE_KEY_PASSWORD") ?: keystorePassword
-                enableV1Signing = true
+                // minSdk is 30, so v2 signing suffices; v1 (JAR) signing is not needed.
                 enableV2Signing = true
             }
         } else {
@@ -104,15 +104,19 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    // Gates CI on errors, but upstream warnings must not break unrelated builds.
+    // Warnings are errors, with existing ones frozen in the baseline: the baseline can
+    // only shrink (regenerate with ./gradlew updateLintBaseline), and any new warning
+    // fails the build.
     lint {
         abortOnError = true
-        warningsAsErrors = false
+        warningsAsErrors = true
+        baseline = file("lint-baseline.xml")
         checkDependencies = true
     }
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -156,4 +160,5 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }

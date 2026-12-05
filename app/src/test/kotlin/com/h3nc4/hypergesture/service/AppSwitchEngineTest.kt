@@ -17,8 +17,10 @@
 
 package com.h3nc4.hypergesture.service
 
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,6 +33,7 @@ class AppSwitchEngineTest {
         val result = engine.computeNextStep(toPrevious = true)
         assertTrue(result is StepResult.Failure)
         assertEquals("app switch: disabled", (result as StepResult.Failure).message)
+        assertEquals(FailureKind.OTHER, result.kind)
     }
 
     @Test
@@ -43,6 +46,8 @@ class AppSwitchEngineTest {
             (result as StepResult.Failure).message,
         )
         assertEquals(result.message, engine.lastFailure)
+        assertEquals(FailureKind.USAGE_ACCESS, result.kind)
+        assertEquals(FailureKind.USAGE_ACCESS, engine.lastFailureKind)
     }
 
     @Test
@@ -77,6 +82,8 @@ class AppSwitchEngineTest {
             "app switch: nothing older than this",
             (result as StepResult.Failure).message,
         )
+        assertEquals(FailureKind.OTHER, result.kind)
+        assertEquals(FailureKind.OTHER, engine.lastFailureKind)
         assertEquals(2, engine.position)
     }
 
@@ -90,6 +97,7 @@ class AppSwitchEngineTest {
             "app switch: nothing newer than this",
             (result as StepResult.Failure).message,
         )
+        assertEquals(FailureKind.OTHER, result.kind)
         assertEquals(0, engine.position)
     }
 
@@ -139,6 +147,20 @@ class AppSwitchEngineTest {
         engine.commitStep(nextIndex = 1, target = "app.b", steppedAt = 1_000L, launchedAt = 2_000L)
 
         assertFalse(engine.isChained(now = 2_000L, movedByHand = true))
+    }
+
+    @Test
+    fun `setFailure records message and kind and commitStep clears both`() {
+        val engine = AppSwitchEngine()
+        engine.setFailure("app switch: app.x has no launcher entry", FailureKind.OTHER)
+        assertEquals("app switch: app.x has no launcher entry", engine.lastFailure)
+        assertEquals(FailureKind.OTHER, engine.lastFailureKind)
+
+        engine.resetWalk(listOf("app.a", "app.b"), initialPosition = 0)
+        val result = engine.computeNextStep(toPrevious = true) as StepResult.Success
+        engine.commitStep(result.nextIndex, result.target, steppedAt = 1_000L, launchedAt = 2_000L)
+        assertNull(engine.lastFailure)
+        assertNull(engine.lastFailureKind)
     }
 
     @Test

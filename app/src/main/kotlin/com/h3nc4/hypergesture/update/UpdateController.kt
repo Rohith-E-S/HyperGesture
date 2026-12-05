@@ -20,13 +20,12 @@ package com.h3nc4.hypergesture.update
 import android.content.pm.PackageInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 internal sealed interface FetchResult {
     data class Ok(val body: String) : FetchResult
@@ -73,13 +72,44 @@ internal sealed interface InstallOutcome {
     }
 }
 
-/** Process-wide, because InstallResultReceiver emits each outcome and the screen collects it. */
+/** One install outcome awaiting consumption, tagged so a re-delivery can be told apart. */
+internal data class PendingInstallOutcome(val sequence: Long, val outcome: InstallOutcome)
+
+/**
+ * Process-wide, because InstallResultReceiver emits each outcome and the screen collects it.
+ * The latest outcome is held until consumed exactly once, so an outcome broadcast before any
+ * collector is subscribed (including one that recreates the process for the broadcast) is
+ * replayed to the collector that starts later instead of being dropped.
+ */
 internal object InstallEvents {
-    private val mutableOutcomes = MutableSharedFlow<InstallOutcome>(extraBufferCapacity = 4)
-    val outcomes: SharedFlow<InstallOutcome> = mutableOutcomes
+    private val nextSequence = AtomicLong(0)
+    private val mutablePending = MutableStateFlow<PendingInstallOutcome?>(null)
+    private val lock = Any()
+    val pending: StateFlow<PendingInstallOutcome?> = mutablePending.asStateFlow()
 
     fun emit(outcome: InstallOutcome) {
-        mutableOutcomes.tryEmit(outcome)
+        mutablePending.value = PendingInstallOutcome(nextSequence.getAndIncrement(), outcome)
+    }
+
+    /** Takes [pending] out of the holder, but only while it is still the latest outcome. */
+    fun consume(pending: PendingInstallOutcome): Boolean = synchronized(lock) {
+        if (mutablePending.value?.sequence == pending.sequence) {
+            mutablePending.value = null
+            true
+        } else {
+            false
+        }
+    }
+
+    /** The sequence of the most recently emitted outcome, or -1 when none has been emitted. */
+    fun latestSequence(): Long = nextSequence.get() - 1
+
+    /** For tests, so a held outcome cannot leak from one case into the next. */
+    fun reset() {
+        synchronized(lock) {
+            mutablePending.value = null
+            nextSequence.set(0)
+        }
     }
 }
 
@@ -153,6 +183,12 @@ internal class UpdateController(
 ) {
     private val mutableState = MutableStateFlow(UpdateState())
     val state: StateFlow<UpdateState> = mutableState.asStateFlow()
+
+    /** The newest outcome this controller has applied; anything at or below it is a re-delivery. */
+    private val appliedInstallSequence = AtomicLong(-1)
+
+    /** Outcomes emitted at or below this sequence predate the current install session. */
+    private var installBaselineSequence = -1L
 
     suspend fun onAppOpen() {
         val enabled = store.enabled()
@@ -230,6 +266,8 @@ internal class UpdateController(
         // Switching off clears the offer, so an offer implies the switch is on.
         val offer = current.offer ?: return
         if (current.busy) return
+        // An outcome already held belongs to an earlier session, so this session owns later ones.
+        installBaselineSequence = InstallEvents.latestSequence()
         try {
             if (!installer.canInstall()) {
                 update { it.copy(phase = UpdatePhase.PermissionNeeded) }
@@ -273,7 +311,26 @@ internal class UpdateController(
         }
     }
 
-    fun onInstallOutcome(outcome: InstallOutcome) = update {
+    /**
+     * Applies a held outcome once, consuming it from [InstallEvents]. A re-delivery of an outcome
+     * already applied, or one left over from before [onAppOpen] reset the state, is consumed and
+     * ignored rather than shown again, and an outcome from before the current install session
+     * never lands over the install now being confirmed.
+     */
+    fun onInstallOutcome(pending: PendingInstallOutcome) {
+        if (pending.sequence <= appliedInstallSequence.get()) return
+        if (!InstallEvents.consume(pending)) return
+        if (pending.sequence <= installBaselineSequence) return
+        appliedInstallSequence.set(pending.sequence)
+        applyInstallOutcome(pending.outcome)
+    }
+
+    /** Direct delivery for an outcome arriving while the system prompt is up. */
+    fun onInstallOutcome(outcome: InstallOutcome) {
+        if (mutableState.value.phase == UpdatePhase.Confirming) applyInstallOutcome(outcome)
+    }
+
+    private fun applyInstallOutcome(outcome: InstallOutcome) = update {
         it.copy(phase = UpdatePhase.InstallEnded(outcome))
     }
 

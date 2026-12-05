@@ -51,7 +51,7 @@ The app-ops grants (10008, 10021, usage stats), the doze whitelist entry and the
 
 The server HyperGesture talks to is `shizuku_server`, started by the shell (uid 2000). It belongs to no app record, so an app-ops or standby-bucket grant on `moe.shizuku.privileged.api` never reaches it. What ends it while the screen is off is Android's phantom-process monitor, which reaps idle processes that the shell spawned, so a forced run also turns that monitor off (`settings put global settings_enable_monitor_phantom_procs false`, with `max_phantom_processes` raised behind it) and grants Shizuku's own package the same app-ops, doze whitelist and standby bucket. That second half matters for the manager process, which MIUI's cleaner does kill, and which is the only thing that can start the server again afterwards.
 
-None of those commands are tracked: each is appended best effort, so a build that refuses one neither fails nor delays HyperGesture's own grants, which keep their own marker. Undo the phantom-process change with `settings put global settings_enable_monitor_phantom_procs true` and `device_config delete activity_manager max_phantom_processes`; the monitor is device-wide, not per app.
+None of those commands are tracked: each is appended best effort, so a build that refuses one neither fails nor delays HyperGesture's own grants, which keep their own marker. Turning navigation recovery off puts the phantom-process defaults back (`settings put global settings_enable_monitor_phantom_procs true` and `device_config delete activity_manager max_phantom_processes`) through the same shell, best effort — with Shizuku down it silently does not run; the monitor is device-wide, not per app.
 
 ### Triggers
 
@@ -78,6 +78,7 @@ HyperOS's watchdog can reset the settings shortly after the broadcast, so a laun
 - `NOT_VERIFIED` — the commands succeeded but the readback did not stick, usually the vendor watchdog reverting them.
 - `SHIZUKU_UNAVAILABLE`, `PERMISSION_DENIED` — no repair was attempted.
 - `SETUP_INCOMPLETE` — accessibility is not running, or Autostart/Battery are not done, so no repair was attempted and the navigation buttons were left alone.
+- `GESTURES_OFF` — the app's own **Use gestures** switch is off, so no repair was attempted and any hidden navigation buttons were put back; a restore that leaves the bar hidden reports `COMMAND_FAILED` instead.
 - `DISABLED` — recovery is off.
 
 The readback outranks the exit code: a timed-out script that landed both values still reports `VERIFIED`. The card shows the status, when the last check ran, and which trigger caused it. Legacy `WRITE_FAILED` records from older builds read as `COMMAND_FAILED`.

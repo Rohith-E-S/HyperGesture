@@ -30,7 +30,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
@@ -105,7 +104,7 @@ internal class AppModel(
         private set
     var recoveryState by mutableStateOf(RecoveryState())
         private set
-    var diagnostics: Diagnostics by mutableStateOf(DiagnosticsCollector.collect(context))
+    var diagnostics: Diagnostics by mutableStateOf(Diagnostics.empty())
         private set
     var usageAccess by mutableStateOf(hasUsageAccess(context))
         private set
@@ -133,6 +132,12 @@ internal class AppModel(
 
     /** The one auto-enable in flight; the checks before it suspend, so this is what serialises it. */
     private var shizukuSetupJob: Job? = null
+
+    /**
+     * Collectors launched by [observe], tracked so a re-entry (the host model outliving a
+     * rotation) cannot stack duplicates on the host scope, which outlives the composition.
+     */
+    private var observeJobs: List<Job> = emptyList()
 
     private var batteryUnrestricted by mutableStateOf(batteryUnrestricted(context))
 
@@ -496,20 +501,29 @@ internal class AppModel(
         }
     }
 
-    internal suspend fun observe() {
-        scope.launch { settings.configuration.collect { configuration = it } }
-        scope.launch { setupState.record.collect { record = it } }
-        scope.launch { navigationRecovery.state.collect { recoveryState = it } }
-        // UiAutomation, which uiautomator and screen readers use, unbinds the service for a moment.
-        // So a stop shows only once it outlasts that, and a return shows at once.
-        HyperGestureAccessibilityService.running.collectLatest { running ->
-            if (!running) delay(STOP_GRACE_MS)
-            // A live service is the proof the auto-enable asked for, so a failure is stale now.
-            // Off HyperOS the run also grants the battery exemption, so a missing one still
-            // counts and clearing it there would retry on every collect, forever.
-            if (running && (hyperOs || batteryUnrestricted)) shizukuAutoEnableFailed = false
-            refresh()
-        }
+    /**
+     * Starts the flow collectors once. Idempotent: while any collector is active a second
+     * call is a no-op, and the jobs die with the host scope when the owner is cleared.
+     */
+    internal fun observe() {
+        if (observeJobs.any { it.isActive }) return
+        observeJobs = listOf(
+            scope.launch { settings.configuration.collect { configuration = it } },
+            scope.launch { setupState.record.collect { record = it } },
+            scope.launch { navigationRecovery.state.collect { recoveryState = it } },
+            // UiAutomation, which uiautomator and screen readers use, unbinds the service for a moment.
+            // So a stop shows only once it outlasts that, and a return shows at once.
+            scope.launch {
+                HyperGestureAccessibilityService.running.collectLatest { running ->
+                    if (!running) delay(STOP_GRACE_MS)
+                    // A live service is the proof the auto-enable asked for, so a failure is stale now.
+                    // Off HyperOS the run also grants the battery exemption, so a missing one still
+                    // counts and clearing it there would retry on every collect, forever.
+                    if (running && (hyperOs || batteryUnrestricted)) shizukuAutoEnableFailed = false
+                    refresh()
+                }
+            },
+        )
     }
 }
 
@@ -536,24 +550,43 @@ private data class RefreshSnapshot(
     val batteryUnrestricted: Boolean,
 )
 
-/** Keeps the write scope across rotation; only cleared when the activity finishes. */
+/**
+ * Keeps the one [AppModel] (and its collector scope) across rotation; only cleared when the
+ * activity finishes. Holding the model here, rather than in `remember`, means a recreated
+ * activity reuses the same instance instead of stacking fresh collectors on this scope.
+ */
 internal class AppModelHost : ViewModel() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    override fun onCleared() = scope.cancel()
+
+    private var modelInstance: AppModel? = null
+
+    @Synchronized
+    fun model(context: Context): AppModel {
+        modelInstance?.let { return it }
+        val appContext = context.applicationContext
+        val created = AppModel(
+            appContext,
+            GestureSettingsRepository(appContext),
+            appContext.setupState,
+            scope,
+        )
+        modelInstance = created
+        return created
+    }
+
+    override fun onCleared() {
+        scope.cancel()
+        modelInstance = null
+    }
 }
 
 @Composable
 internal fun rememberAppModel(): AppModel {
     val context = LocalContext.current
     val host: AppModelHost = viewModel()
-    val model = remember {
-        AppModel(
-            context.applicationContext,
-            GestureSettingsRepository(context.applicationContext),
-            context.applicationContext.setupState,
-            host.scope,
-        )
-    }
+    val model = host.model(context)
+    // Collectors run on the host scope; this effect only kicks them off (idempotently, so a
+    // rotation's re-entry cannot stack duplicates) once composition has committed.
     LaunchedEffect(model) { model.observe() }
     // The answer can arrive while the dialog has the activity paused, so the listener is held
     // for as long as the model is: a dropped grant would leave the auto-enable unable to start.

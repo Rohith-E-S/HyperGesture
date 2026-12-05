@@ -469,6 +469,95 @@ class NavigationRecoveryRunnerTest {
     }
 
     @Test
+    fun `rapid launches coalesce into a single repair`() = runBlocking {
+        val f = Fixture(this)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        f.shell.onExec = {
+            entered.complete(Unit)
+            release.await()
+            f.values(correct = true)
+        }
+
+        val jobs = List(5) { f.runner.launch(RecoveryTrigger.PACKAGE_CHANGE) }
+        entered.await()
+        // Let every launch submit while the repair is blocked, so they fold into the
+        // leader's next batch instead of each queueing its own repair behind the lock.
+        delay(50)
+        release.complete(Unit)
+        jobs.forEach { it.join() }
+
+        assertEquals(1, f.shell.commands.size)
+        assertTrue(f.store.records.isNotEmpty())
+        assertTrue(f.store.records.all { it.status == RecoveryStatus.VERIFIED })
+    }
+
+    /** The re-check inside the mutex: gestures can go off while the run waits for the lock. */
+    @Test
+    fun `gestures turned off after the first check still refuse the repair that hides the buttons`() = runBlocking {
+        val f = Fixture(this)
+        f.values(correct = false)
+        // The probe before the lock still sees gestures on; the flip lands during its read,
+        // so only the re-check under the lock can catch it.
+        f.settings.onRead = { f.gesturesOn = false }
+
+        assertEquals(
+            RecoveryStatus.GESTURES_OFF,
+            f.runner.run(RecoveryTrigger.SETTINGS_OBSERVER),
+        )
+
+        assertTrue(f.shell.commands.isEmpty())
+        assertEquals(
+            listOf(FakeStore.Record(RecoveryStatus.GESTURES_OFF, RecoveryTrigger.SETTINGS_OBSERVER, 1_000L)),
+            f.store.records,
+        )
+    }
+
+    @Test
+    fun `restoring the keep-alive puts the phantom-process defaults back`() = runBlocking {
+        val f = Fixture(this)
+
+        assertTrue(f.runner.restoreShizukuKeepAlive())
+
+        val script = f.shell.commands.single()
+        assertTrue(script.contains("settings put global settings_enable_monitor_phantom_procs true"))
+        assertTrue(script.contains("device_config delete activity_manager max_phantom_processes"))
+        assertFalse(script.contains("settings_enable_monitor_phantom_procs false"))
+        assertFalse(script.contains("max_phantom_processes 2147483647"))
+    }
+
+    @Test
+    fun `restoring the keep-alive needs no shell without Shizuku`() = runBlocking {
+        val f = Fixture(this)
+        f.gateway.availability = ShizukuAvailability.BinderDown
+
+        assertFalse(f.runner.restoreShizukuKeepAlive())
+
+        assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `captured output is bounded to a head and a tail`() {
+        val capture = BoundedCapture(headCapacity = 8, tailCapacity = 8)
+        capture.append("0123456789")
+        capture.append("abcdefghijklmnopqrstuvwxyz")
+
+        val snapshot = capture.snapshot()
+        assertTrue(snapshot.startsWith("01234567"))
+        assertTrue(snapshot.endsWith("stuvwxyz"))
+        assertTrue(snapshot.contains("[output truncated]"))
+        assertFalse("the middle is dropped, not kept", snapshot.contains("klmnop"))
+    }
+
+    @Test
+    fun `short captured output is kept whole`() {
+        val capture = BoundedCapture()
+        capture.append("noise\nEXEMPTIONS=1")
+
+        assertEquals("noise\nEXEMPTIONS=1", capture.snapshot())
+    }
+
+    @Test
     fun `disableAccessibilityService runs disable script when Shizuku is available`() = runBlocking {
         val f = Fixture(this)
         assertTrue(f.runner.disableAccessibilityService())

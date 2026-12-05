@@ -57,4 +57,4 @@ if [ "${refs}" -gt 0 ] && [ "${suite}" -eq 0 ]; then
   exit 0
 fi
 
-./gradlew lint test jacocoTestReport
+./gradlew spotlessCheck lint test jacocoTestReport

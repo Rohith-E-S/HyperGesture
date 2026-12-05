@@ -9,7 +9,7 @@ Everything a contributor needs. For what the app is and how to use it, see the [
 - **Gestures.** `AccessibilityService` plus `TYPE_ACCESSIBILITY_OVERLAY` edge strips, which don't need the "draw over other apps" permission
 - **UI.** Jetpack Compose, Material 3
 - **Persistence.** DataStore Preferences, no database
-- **Quality.** JUnit over a device-free recognizer, Android lint, shellcheck, and an emulator-driven gesture suite
+- **Quality.** JUnit over the device-free logic (gesture recognizers, navigation recovery, setup policy, update check), Android lint with a shrink-only baseline, spotless, shellcheck, and an emulator-driven gesture suite
 
 Versions are pinned in `gradle/libs.versions.toml`, and Renovate raises the bumps in grouped pull requests. `minSdk` is 30 because the edge overlays need `WindowMetrics` insets and `setSystemGestureExclusionRects`. The emulator runs API 36 rather than matching `compileSdk`, because no API 37 `google_apis` x86_64 system image is published yet.
 
@@ -27,7 +27,7 @@ app/
     setup/        Control Center tile and the setup checklist (unit tested)
     update/       Opt-in update check, the only network code
     ui/           MainActivity with its back stack, one file per screen, theme
-  src/test/kotlin/            Recognizer tests (plain JVM, no device)
+  src/test/kotlin/            Unit tests (plain JVM, no device; see Testing)
 scripts/          Release build, version and hook helpers
 docs/             This file and the platform investigations
 .github/          CI workflows
@@ -37,7 +37,7 @@ docs/             This file and the platform investigations
 
 Builds run on the host. You need:
 
-- JDK 21, through `JAVA_HOME` or `java` on `PATH`
+- JDK 21, through `JAVA_HOME` or `java` on `PATH`. A JDK 17+ host works too: the foojay resolver convention in `settings.gradle.kts` (`org.gradle.toolchains.foojay-resolver-convention`) makes Gradle provision JDK 21 for the `jvmToolchain(21)` build automatically, so no task fails at configuration time for want of a local JDK 21
 - The Android SDK with platform 37 and build-tools 37.0.0, found through `ANDROID_HOME` or the `sdk.dir` line Android Studio writes into `local.properties`
 - Nothing else: `./gradlew` downloads the Gradle version the wrapper pins
 
@@ -49,8 +49,10 @@ Gradle is the only task runner for the app.
 
 ```sh
 ./gradlew assembleDebug   # build
-./gradlew test            # unit tests (GestureTracker decision logic)
-./gradlew lint            # Android lint
+./gradlew test            # unit tests (plain JVM, no device or Robolectric)
+./gradlew spotlessCheck   # ktlint over Kotlin sources and Gradle scripts
+./gradlew lint            # Android lint (warningsAsErrors; baseline in app/lint-baseline.xml)
+./gradlew updateLintBaseline # regenerate that baseline after fixing warnings for good
 ./gradlew jacocoTestReport
 shellcheck -o all scripts/*.sh scripts/hooks/*
 ./e2e/run.sh              # gesture tests against a headless emulator
@@ -65,7 +67,7 @@ Home opens with the **Use gestures** switch, the master toggle behind `GestureCo
 
 Two layers, because they catch different things.
 
-**Unit tests** (`./gradlew test`) cover `GestureTracker`, the pure decision logic. They do not need a device or Robolectric, because `GestureTracker` has no `android.*` imports at all. The hold timer is driven by calling `onHoldElapsed()` directly, so no clock is involved. `LandscapeConfirm`, which decides whether a landscape bottom swipe goes ahead or shows the pill first, takes each timestamp as an argument for the same reason.
+**Unit tests** (`./gradlew test`) cover the device-free logic across the app, not only the recognizer: `GestureTracker` and the other gesture helpers, navigation recovery and its setting targets, the setup checklist and Shizuku policy, the settings repository, diagnostics, the service's engine and geometry helpers, and the update check. They do not need a device. The few framework-bound classes Robolectric can shadow — the install-result receiver and `SessionApkInstaller.canInstall()`, the tile's accessibility-intent fallback, and the boot receiver's action guard — have Robolectric tests (`@Config(sdk = [36])`) alongside the plain JVM ones. The recognizers stay Android-free for the same reason: `GestureTracker` has no `android.*` imports at all, its hold timer is driven by calling `onHoldElapsed()` directly so no clock is involved, and `LandscapeConfirm`, which decides whether a landscape bottom swipe goes ahead or shows the pill first, takes each timestamp as an argument.
 
 **End-to-end** (`./e2e/run.sh`) drives a headless emulator through the whole path:
 
@@ -109,7 +111,7 @@ The script sources `.env`, exports the keystore settings, stamps `versionName` f
 
 **Back up the keystore somewhere off this machine.** Android identifies an app by its signing certificate, so an update signed with a different key is refused by every device that already has HyperGesture on it, and the only recovery is a new package name. `android.keystore` and `.env` are gitignored and must never be committed, which also means git is not a backup: keep the key and its password in a password manager, `base64` the keystore if the manager only takes text.
 
-A push to `main` that changes the app runs the same build in CI and attaches `hypergesture.apk` to a `v*` GitHub release. That needs three repository secrets, `ANDROID_KEYSTORE_B64` (`base64 -w0 android.keystore`), `KEYSTORE_PASSWORD` and `KEYSTORE_ALIAS`. Unlike a local build, CI stops with an error when the keystore or password is missing rather than publishing an unsigned APK, and it runs `apksigner verify --print-certs` on the result so the certificate is visible in the job log. `versionCode` is stamped from the workflow run number, so it rises with every release.
+A push to `main` that changes the app first runs the Gesture E2E suites; only when they pass for that commit does the release workflow build it. The release workflow is gated on the e2e result with a `workflow_run` trigger (needs cannot span workflows), checks that the triggering run was a successful push on `main`, and checks out that exact SHA before running `spotlessCheck`, lint and the unit tests, building the signed APK and attaching `hypergesture.apk` to a `v*` GitHub release; a manual `workflow_dispatch` remains as the escape hatch (and is not e2e-gated). That needs three repository secrets, `ANDROID_KEYSTORE_B64` (`base64 -w0 android.keystore`), `KEYSTORE_PASSWORD` and `KEYSTORE_ALIAS`. Unlike a local build, CI stops with an error when the keystore or password is missing rather than publishing an unsigned APK, and it runs `apksigner verify --print-certs` on the result so the certificate is visible in the job log. `versionCode` is stamped from the workflow run number, so it rises with every release.
 
 ## Update check
 

@@ -32,6 +32,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.BackBelly
 import com.h3nc4.hypergesture.gesture.BackBellyState
 import com.h3nc4.hypergesture.gesture.ScreenEdge
@@ -41,7 +42,7 @@ import kotlin.math.ceil
 // HyperOS's back-gesture belly beside one side strip. Shown only once a back swipe arms, since
 // an armed swipe fires or reverts and neither replays a touch underneath this window.
 internal class BackBellyOverlay(
-    context: Context,
+    private val context: Context,
     private val windowManager: WindowManager,
     private val edge: ScreenEdge,
     private val geometry: ScreenGeometry,
@@ -55,7 +56,7 @@ internal class BackBellyOverlay(
 
     private var release: ValueAnimator? = null
 
-    fun install() {
+    fun install(): Boolean {
         val params = WindowManager.LayoutParams(
             ceil(BackBelly.WIDTH_DP * geometry.density).toInt(),
             geometry.heightPx,
@@ -74,7 +75,11 @@ internal class BackBellyOverlay(
         runCatching {
             windowManager.addView(view, params)
             attached = true
-        }.onFailure { Log.e(TAG, "Could not add $edge belly", it) }
+        }.onFailure {
+            Log.e(TAG, "Could not add $edge belly", it)
+            FailureLog.record(context, "add $edge belly", it)
+        }
+        return attached
     }
 
     fun remove() {
@@ -157,6 +162,11 @@ internal class BackBellyOverlay(
         private val edge: ScreenEdge,
         private val density: Float,
     ) : View(context) {
+
+        init {
+            // Decorative only: keep the blank belly out of accessibility traversal.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
 
         var centreY = 0f
 

@@ -17,9 +17,9 @@
 
 package com.h3nc4.hypergesture.update
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -297,9 +297,85 @@ class UpdateControllerTest {
     }
 
     @Test
-    fun `an install answer broadcast by the system reaches the screen`() = runBlocking {
-        val received = async(start = CoroutineStart.UNDISPATCHED) { InstallEvents.outcomes.first() }
+    fun `an outcome emitted before any collector starts is still applied, once`() = runBlocking {
+        InstallEvents.reset()
+        val controller = controller(FakeStore(on = true))
+        controller.onAppOpen()
+        controller.downloadAndInstall()
+        assertEquals(UpdatePhase.Confirming, controller.phase)
+
+        // Nobody is collecting yet, as when the broadcast recreates the process:
+        // the holder keeps the latest outcome until it is consumed.
+        InstallEvents.emit(InstallOutcome.Declined)
+        val pending = checkNotNull(InstallEvents.pending.value)
+        controller.onInstallOutcome(pending)
+        assertEquals(UpdatePhase.InstallEnded(InstallOutcome.Declined), controller.phase)
+        assertNull(InstallEvents.pending.value)
+    }
+
+    @Test
+    fun `an applied outcome is not shown again after the app reopens`() = runBlocking {
+        InstallEvents.reset()
+        val controller = controller(FakeStore(on = true))
+        controller.onAppOpen()
+        controller.downloadAndInstall()
+        InstallEvents.emit(InstallOutcome.Declined)
+        val pending = checkNotNull(InstallEvents.pending.value)
+        controller.onInstallOutcome(pending)
+        assertEquals(UpdatePhase.InstallEnded(InstallOutcome.Declined), controller.phase)
+
+        controller.onAppOpen()
+        val reopened = controller.phase
+        assertTrue(reopened is UpdatePhase.Checked)
+        controller.onInstallOutcome(pending)
+        assertEquals(reopened, controller.phase)
+    }
+
+    @Test
+    fun `an outcome from before the current install is discarded, not applied over it`() = runBlocking {
+        InstallEvents.reset()
         InstallEvents.emit(InstallOutcome.Installed)
-        assertEquals(InstallOutcome.Installed, received.await())
+        val stale = checkNotNull(InstallEvents.pending.value)
+        val controller = controller(FakeStore(on = true))
+        controller.onAppOpen()
+        controller.downloadAndInstall()
+        assertEquals(UpdatePhase.Confirming, controller.phase)
+
+        controller.onInstallOutcome(stale)
+        assertEquals(UpdatePhase.Confirming, controller.phase)
+        assertNull(InstallEvents.pending.value)
+
+        InstallEvents.emit(InstallOutcome.Declined)
+        controller.onInstallOutcome(checkNotNull(InstallEvents.pending.value))
+        assertEquals(UpdatePhase.InstallEnded(InstallOutcome.Declined), controller.phase)
+    }
+
+    @Test
+    fun `resuming does not disturb a check that is already running`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        source.whileFetching = { gate.await() }
+        val controller = controller(FakeStore(on = true))
+        val opening = async(start = CoroutineStart.UNDISPATCHED) { controller.onAppOpen() }
+        assertEquals(UpdatePhase.Checking, controller.phase)
+        controller.onResume()
+        gate.complete(Unit)
+        opening.await()
+        assertEquals(1, source.calls)
+        assertEquals(tag, controller.state.value.offer?.tag)
+    }
+
+    @Test
+    fun `resuming does not disturb a download that is already running`() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val controller = controller(FakeStore(on = true))
+        controller.onAppOpen()
+        downloader.whileDownloading = { gate.await() }
+        val downloading = async(start = CoroutineStart.UNDISPATCHED) { controller.downloadAndInstall() }
+        assertEquals(UpdatePhase.Downloading(50), controller.phase)
+        controller.onResume()
+        gate.complete(Unit)
+        downloading.await()
+        assertEquals(1, downloader.calls)
+        assertEquals(UpdatePhase.Confirming, controller.phase)
     }
 }

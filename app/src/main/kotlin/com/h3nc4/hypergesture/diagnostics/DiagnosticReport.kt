@@ -52,6 +52,9 @@ internal object DiagnosticReport {
         appendLine("- **Service Running:** ${diagnostics.accessibilityServiceRunning}")
         appendLine("- **Overlays Installed:** ${diagnostics.overlaysInstalled}")
         appendLine("- **Overlays Interactive:** ${diagnostics.overlaysInteractive}")
+        if (diagnostics.failedOverlayEdges.isNotEmpty()) {
+            appendLine("- **Failed Overlay Edges:** ${diagnostics.failedOverlayEdges.joinToString()}")
+        }
         appendLine()
         appendLine("#### Permissions & Settings")
         appendLine("- **Battery Optimization Ignored:** $batteryUnrestricted")
@@ -70,7 +73,13 @@ internal object DiagnosticReport {
         appendLine("#### Recent Problems")
         appendLine("- **Last Global Action Failure:** ${diagnostics.lastGlobalActionFailure ?: "None"}")
         appendLine("- **Last App Switch Failure:** ${diagnostics.lastAppSwitchFailure ?: "None"}")
+        diagnostics.lastAppSwitchFailureKind?.let { kind ->
+            appendLine("- **Last App Switch Failure Kind:** $kind")
+        }
         appendLine("- **Last Circle to Search Failure:** ${diagnostics.lastCircleToSearchFailure ?: "None"}")
+        diagnostics.lastCircleToSearchFailureKind?.let { kind ->
+            appendLine("- **Last Circle to Search Failure Kind:** $kind")
+        }
         appendLine()
         appendLine("#### Recorded Failure Log")
         val recorded = diagnostics.lastRecordedFailure

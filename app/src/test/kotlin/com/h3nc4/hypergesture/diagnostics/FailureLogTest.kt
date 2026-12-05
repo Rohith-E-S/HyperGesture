@@ -18,10 +18,35 @@
 package com.h3nc4.hypergesture.diagnostics
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 class FailureLogTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun `entry queued before clear does not resurrect cleared log`() {
+        val file = tempFolder.newFile("last_failure.txt")
+        file.writeText("old entry")
+        // The generation a record() call captures when it queues its write.
+        val queuedGeneration = FailureLog.currentGeneration()
+        // Clear lands before that queued write runs; read must already see nothing.
+        FailureLog.clearFile(file)
+        assertNull(FailureLog.readFile(file))
+        // The queued write runs late and must be dropped, not recreate the file.
+        assertFalse(FailureLog.persistEntry(file, "stale entry", queuedGeneration))
+        assertFalse(file.exists())
+        assertNull(FailureLog.readFile(file))
+        // A record queued after the clear captures the new generation and persists.
+        assertTrue(FailureLog.persistEntry(file, "fresh entry", FailureLog.currentGeneration()))
+        assertEquals("fresh entry", FailureLog.readFile(file))
+    }
 
     @Test
     fun `formatEntry includes timestamp, label, device, and message`() {

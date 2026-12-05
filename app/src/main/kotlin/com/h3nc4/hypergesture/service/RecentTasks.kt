@@ -18,6 +18,7 @@
 package com.h3nc4.hypergesture.service
 
 import android.os.SystemClock
+import android.util.Log
 import com.h3nc4.hypergesture.navigation.ShellRunner
 import com.h3nc4.hypergesture.navigation.ShizukuAvailability
 import com.h3nc4.hypergesture.navigation.ShizukuGateway
@@ -92,6 +93,13 @@ internal class RecentTasksSource(
                 if (parsed.isNotEmpty()) {
                     packages = parsed
                     fetchedAt = clock()
+                } else if (result.output.isNotBlank()) {
+                    Log.w(
+                        "HyperGesture",
+                        "recents: dumpsys output was non-empty but no tasks parsed " +
+                            "(${result.output.length} chars); keeping previous recents " +
+                            "(possible format drift)",
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

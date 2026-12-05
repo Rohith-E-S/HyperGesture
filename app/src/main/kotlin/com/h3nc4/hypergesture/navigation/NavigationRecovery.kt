@@ -28,6 +28,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -128,6 +129,11 @@ internal class NavigationRecoveryRepository(private val context: Context) : Reco
             record(RecoveryStatus.DISABLED, RecoveryTrigger.MANUAL, System.currentTimeMillis())
             // A later enable must grant the exemptions again, not trust the old grants.
             markExemptionsGranted(false)
+            // Undo the device-wide half of the keep-alive a forced repair applied (the
+            // phantom-process monitor and its ceiling). Best effort: with Shizuku down there
+            // is no shell to undo it with, and turning recovery off must not fail over it.
+            runCatching { NavigationRecoveryRuntime.runner(context).restoreShizukuKeepAlive() }
+                .getOrElse { if (it is CancellationException) throw it }
         }
     }
 

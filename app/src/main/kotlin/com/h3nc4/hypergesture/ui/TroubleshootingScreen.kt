@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.Diagnostics
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import com.h3nc4.hypergesture.diagnostics.ServiceStatus
 import com.h3nc4.hypergesture.navigation.GenericAndroidNavigationIntegration
 import com.h3nc4.hypergesture.navigation.HyperOSNavigationIntegration
@@ -52,7 +53,7 @@ internal fun TroubleshootingScreen(model: AppModel) {
     SectionHeader(stringResource(R.string.section_known_fixes))
 
     // Dynamic contextual recommendations based on current system and error state
-    if (!model.usageAccess && diagnostics.lastAppSwitchFailure?.contains("usage access", ignoreCase = true) == true) {
+    if (!model.usageAccess && diagnostics.lastAppSwitchFailureKind == FailureKind.USAGE_ACCESS) {
         InfoRow(
             title = stringResource(R.string.fix_usage_access_title),
             supporting = stringResource(R.string.fix_usage_access_body),
@@ -63,7 +64,7 @@ internal fun TroubleshootingScreen(model: AppModel) {
             },
         )
     }
-    if (diagnostics.lastCircleToSearchFailure?.contains("assistant", ignoreCase = true) == true) {
+    if (diagnostics.lastCircleToSearchFailureKind == FailureKind.ASSISTANT) {
         InfoRow(
             title = stringResource(R.string.fix_assistant_title),
             supporting = stringResource(R.string.fix_assistant_body),
@@ -231,6 +232,12 @@ private fun DeviceRows(diagnostics: Diagnostics, recoveryState: RecoveryState) {
     ValueRow(stringResource(R.string.diag_service_bound), yesNo(diagnostics.accessibilityServiceEnabled))
     ValueRow(stringResource(R.string.diag_service_running), yesNo(diagnostics.accessibilityServiceRunning))
     ValueRow(stringResource(R.string.diag_overlays_active), yesNo(diagnostics.overlaysInteractive))
+    if (diagnostics.failedOverlayEdges.isNotEmpty()) {
+        ValueRow(
+            stringResource(R.string.diag_failed_overlay_edges),
+            diagnostics.failedOverlayEdges.joinToString { it.name },
+        )
+    }
     ValueRow(stringResource(R.string.diag_integration), integrationLabel(diagnostics.navigationIntegrationId))
     if (diagnostics.navigationIntegrationAvailable) {
         val recoveryLabel = stringResource(

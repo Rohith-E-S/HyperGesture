@@ -25,6 +25,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import com.h3nc4.hypergesture.R
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.GestureAction
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
@@ -110,6 +111,7 @@ class GestureActionPerformer internal constructor(
             .getOrElse { throwable ->
                 val message = "${action.id}: performGlobalAction threw ${throwable.javaClass.name}"
                 lastFailure = message
+                lastFailureKind = FailureKind.OTHER
                 failureRecorder("global action", throwable, message)
                 return false
             }
@@ -117,6 +119,7 @@ class GestureActionPerformer internal constructor(
             // No retry: a repeated global action can double-navigate.
             val message = "${action.id}: performGlobalAction returned false"
             lastFailure = message
+            lastFailureKind = FailureKind.OTHER
             failureRecorder("global action", null, message)
         }
         return performed
@@ -132,6 +135,7 @@ class GestureActionPerformer internal constructor(
             if (result.exitCode != 0 || result.timedOut) {
                 val message = "unpin: am task lock stop failed (${result.exitCode})"
                 lastFailure = message
+                lastFailureKind = FailureKind.OTHER
                 FailureLog.record(service, "unpin app", message = message)
                 return@launch
             }
@@ -148,6 +152,7 @@ class GestureActionPerformer internal constructor(
     private fun circleToSearch(): Boolean {
         val problem = circleToSearchLauncher() ?: return true
         lastCircleToSearchFailure = problem
+        lastCircleToSearchFailureKind = FailureKind.ASSISTANT
         failureRecorder("circle to search", null, problem)
         Log.w(TAG, "CIRCLE_TO_SEARCH_FAILED $problem")
         toastDisplayer()
@@ -168,12 +173,22 @@ class GestureActionPerformer internal constructor(
             private set
 
         @Volatile
+        var lastCircleToSearchFailureKind: FailureKind? = null
+            private set
+
+        @Volatile
         var lastFailure: String? = null
+            private set
+
+        @Volatile
+        var lastFailureKind: FailureKind? = null
             private set
 
         fun clearFailures() {
             lastCircleToSearchFailure = null
+            lastCircleToSearchFailureKind = null
             lastFailure = null
+            lastFailureKind = null
         }
     }
 }

@@ -42,6 +42,14 @@ object FailureLog {
         Thread(runnable, "hypergesture-failure-log").apply { isDaemon = true }
     }
 
+    /**
+     * Bumped by every clear, guarded by this object's monitor (the same lock as the file IO).
+     * A write queued before a clear carries the old generation and is dropped when it runs,
+     * so it cannot resurrect a log the user just cleared; a write queued after the clear
+     * captures the new generation and persists normally.
+     */
+    private var generation = 0L
+
     fun record(
         context: Context,
         label: String,
@@ -49,6 +57,9 @@ object FailureLog {
         message: String? = null,
         timestamp: String = currentTimestamp(),
     ) {
+        // Captured first, at record time: a clear landing while the entry is formatted
+        // still drops this write when the executor eventually runs it.
+        val capturedGeneration = currentGeneration()
         if (throwable != null) {
             Log.e(TAG, "FAILURE [$label] ${message.orEmpty()}", throwable)
         } else {
@@ -65,27 +76,47 @@ object FailureLog {
             timestamp = timestamp,
         )
         val appContext = context.applicationContext ?: context
-        ioExecutor.execute {
-            synchronized(this) {
-                runCatching {
-                    val target = file(appContext)
-                    val existing = if (target.exists()) target.readText().trim() else null
-                    val combined = combineEntries(entry, existing, MAX_CHARS)
-                    target.writeText(combined)
-                }.onFailure { Log.e(TAG, "Could not persist the failure record", it) }
-            }
-        }
+        ioExecutor.execute { persistEntry(file(appContext), entry, capturedGeneration) }
     }
 
-    @Synchronized
-    fun read(context: Context): String? = runCatching {
-        val file = file(context)
-        if (file.exists()) file.readText().ifBlank { null } else null
-    }.getOrNull()
+    fun read(context: Context): String? = readFile(file(context))
+
+    fun clear(context: Context) = clearFile(file(context))
+
+    internal fun currentGeneration(): Long = synchronized(this) { generation }
 
     @Synchronized
-    fun clear(context: Context) {
-        runCatching { file(context).delete() }
+    internal fun clearFile(file: File) {
+        generation++
+        runCatching { file.delete() }
+    }
+
+    internal fun readFile(file: File): String? = synchronized(this) {
+        runCatching {
+            if (file.exists()) file.readText().ifBlank { null } else null
+        }.getOrNull()
+    }
+
+    /**
+     * Writes [entry] unless a clear happened after [capturedGeneration] was taken.
+     * Returns false when the entry was dropped as stale (or could not be written).
+     */
+    internal fun persistEntry(file: File, entry: String, capturedGeneration: Long): Boolean = synchronized(this) {
+        if (capturedGeneration != generation) {
+            false
+        } else {
+            runCatching {
+                val existing = if (file.exists()) file.readText().trim() else null
+                val combined = combineEntries(entry, existing, MAX_CHARS)
+                file.writeText(combined)
+            }.fold(
+                onSuccess = { true },
+                onFailure = {
+                    Log.e(TAG, "Could not persist the failure record", it)
+                    false
+                },
+            )
+        }
     }
 
     internal fun formatEntry(

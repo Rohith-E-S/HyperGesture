@@ -54,7 +54,7 @@ HyperOS resets gesture mode at boot and on launcher changes. The opt-in **Naviga
 
 ## Privacy
 
-The accessibility service only watches thin edge strips and withholds window content and accessibility events, so it never reads your screen or keystrokes. The app has no ads or analytics and only connects online for the opt-in GitHub update check.
+The accessibility service only watches thin edge strips and withholds window content and accessibility events, so it never reads your screen or keystrokes. The app has no ads or analytics and only connects online for the opt-in GitHub update check. Navigation recovery (opt-in, via Shizuku) may also change the device-wide phantom-process monitor setting whilst navigation recovery is on, so Shizuku's server is not reaped while the screen is off; turning navigation recovery off puts the system defaults back (best effort, via the same Shizuku shell).
 
 
 ## Contributors

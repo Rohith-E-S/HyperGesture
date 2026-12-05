@@ -46,4 +46,15 @@ internal object ShizukuKeepAlive {
         "settings put global settings_enable_monitor_phantom_procs false 2>/dev/null",
         "device_config put activity_manager max_phantom_processes 2147483647 2>/dev/null",
     )
+
+    /**
+     * The inverse of the two device-wide writes in [commands]: the phantom-process monitor
+     * back on, and the ceiling override deleted so the platform default applies again. The
+     * per-package grants are left alone; they name only Shizuku's own package, so leaving
+     * them behind changes nothing device-wide.
+     */
+    fun restoreCommands(): List<String> = listOf(
+        "settings put global settings_enable_monitor_phantom_procs true 2>/dev/null",
+        "device_config delete activity_manager max_phantom_processes 2>/dev/null",
+    )
 }

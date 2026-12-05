@@ -157,6 +157,15 @@ class NavigationSettingTargetsTest {
         assertFalse("keep-alive failures are not counted", forced.contains("phantom_procs false 2>/dev/null || exemption_failed=1"))
     }
 
+    @Test
+    fun restoringKeepAliveUndoesOnlyTheDeviceWideWrites() {
+        val restore = ShizukuKeepAlive.restoreCommands()
+        assertTrue(restore.contains("settings put global settings_enable_monitor_phantom_procs true 2>/dev/null"))
+        assertTrue(restore.contains("device_config delete activity_manager max_phantom_processes 2>/dev/null"))
+        assertTrue("the per-package grants are not device-wide, so they stay", restore.none { it.contains("moe.shizuku") })
+        assertEquals(restore.joinToString("\n"), NavigationRecoveryScript.buildRestoreShizukuKeepAlive())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun aPackageNameWithShellSyntaxIsRejected() {
         NavigationRecoveryScript.build(

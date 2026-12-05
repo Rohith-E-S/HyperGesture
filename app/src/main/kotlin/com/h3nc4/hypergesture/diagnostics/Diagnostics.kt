@@ -23,6 +23,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import com.h3nc4.hypergesture.gesture.ScreenEdge
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
 import com.h3nc4.hypergesture.navigation.NavigationMode
 import com.h3nc4.hypergesture.navigation.NavigationModeReader
@@ -30,6 +31,21 @@ import com.h3nc4.hypergesture.service.AppSwitcher
 import com.h3nc4.hypergesture.service.GestureActionPerformer
 import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.update.InstalledVersion
+
+/**
+ * Why the last app-switch or Circle to Search attempt failed, when the producer can say so
+ * without matching the failure message text. Null means unknown (or not yet wired).
+ */
+enum class FailureKind {
+    /** App switching needs usage access, which has not been granted. */
+    USAGE_ACCESS,
+
+    /** Circle to Search needs a default assistant, which is missing or unusable. */
+    ASSISTANT,
+
+    /** Any other failure (global action refused, no launcher entry, start threw, ...). */
+    OTHER,
+}
 
 /** Everything here stays on the device: rendered in the UI, never transmitted. */
 data class Diagnostics(
@@ -57,6 +73,12 @@ data class Diagnostics(
     /** Shown in-app because release builds cannot be read with `adb run-as`. */
     val lastRecordedFailure: String?,
     val appVersionName: String?,
+    /** Typed kind of [lastAppSwitchFailure]. */
+    val lastAppSwitchFailureKind: FailureKind? = null,
+    /** Typed kind of [lastCircleToSearchFailure]. */
+    val lastCircleToSearchFailureKind: FailureKind? = null,
+    /** Expected edge strips that failed to attach; empty when every expected strip is installed. */
+    val failedOverlayEdges: Set<ScreenEdge> = emptySet(),
 ) {
     val serviceStatus: ServiceStatus
         get() = ServiceStatus.of(
@@ -64,6 +86,34 @@ data class Diagnostics(
             bound = accessibilityServiceEnabled,
             running = accessibilityServiceRunning,
         )
+
+    companion object {
+        /**
+         * A cheap placeholder with no file IO, package/settings queries or reflection, for
+         * initial UI state on the main thread. The first IO refresh replaces it wholesale.
+         */
+        fun empty(): Diagnostics = Diagnostics(
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            hyperOsVersion = null,
+            miuiVersion = null,
+            navigationMode = NavigationMode.UNKNOWN,
+            accessibilityServiceEnabled = false,
+            accessibilityServiceSwitchedOn = false,
+            accessibilityServiceRunning = false,
+            overlaysInstalled = false,
+            overlaysInteractive = false,
+            navigationIntegrationId = "",
+            navigationIntegrationAvailable = false,
+            lastGlobalActionFailure = null,
+            lastAppSwitchFailure = null,
+            lastCircleToSearchFailure = null,
+            lastRecordedFailure = null,
+            appVersionName = null,
+        )
+    }
 }
 
 object DiagnosticsCollector {
@@ -84,6 +134,7 @@ object DiagnosticsCollector {
             accessibilityServiceRunning = HyperGestureAccessibilityService.isRunning(),
             overlaysInstalled = HyperGestureAccessibilityService.isOverlayInstalled(),
             overlaysInteractive = HyperGestureAccessibilityService.isOverlayInteractive(),
+            failedOverlayEdges = HyperGestureAccessibilityService.failedEdges(),
             navigationIntegrationId = status.integrationId,
             navigationIntegrationAvailable = status.available,
             lastGlobalActionFailure = GestureActionPerformer.lastFailure,
@@ -91,6 +142,8 @@ object DiagnosticsCollector {
             lastCircleToSearchFailure = GestureActionPerformer.lastCircleToSearchFailure,
             lastRecordedFailure = FailureLog.read(context),
             appVersionName = InstalledVersion.name(context),
+            lastAppSwitchFailureKind = AppSwitcher.lastFailureKind,
+            lastCircleToSearchFailureKind = GestureActionPerformer.lastCircleToSearchFailureKind,
         )
     }
 

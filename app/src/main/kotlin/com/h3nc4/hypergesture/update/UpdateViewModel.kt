@@ -20,6 +20,7 @@ package com.h3nc4.hypergesture.update
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +31,12 @@ import java.io.File
 internal class UpdateViewModel(application: Application) : AndroidViewModel(application) {
 
     private val controller: UpdateController
-    private var work: Job? = null
+
+    // One job per operation, so resuming the screen never cancels a check or download
+    // that is still running in the background.
+    private var checkJob: Job? = null
+    private var downloadJob: Job? = null
+    private var resumeJob: Job? = null
 
     val state: StateFlow<UpdateState>
 
@@ -49,23 +55,48 @@ internal class UpdateViewModel(application: Application) : AndroidViewModel(appl
             clock = System::currentTimeMillis,
         )
         state = controller.state
-        launchWork { controller.onAppOpen() }
-        viewModelScope.launch { InstallEvents.outcomes.collect(controller::onInstallOutcome) }
+        // Subscribe only after the opening reset, so a held outcome is applied on top of the
+        // fresh state rather than overwritten by it.
+        val opened = CompletableDeferred<Unit>()
+        launchCheck {
+            try {
+                controller.onAppOpen()
+            } finally {
+                opened.complete(Unit)
+            }
+        }
+        viewModelScope.launch {
+            opened.await()
+            InstallEvents.pending.collect { pending -> pending?.let(controller::onInstallOutcome) }
+        }
     }
 
     fun setEnabled(enabled: Boolean) {
-        if (!enabled) work?.cancel()
-        launchWork { controller.setEnabled(enabled) }
+        if (!enabled) {
+            checkJob?.cancel()
+            downloadJob?.cancel()
+            resumeJob?.cancel()
+        }
+        launchCheck { controller.setEnabled(enabled) }
     }
 
-    fun checkNow() = launchWork { controller.checkNow() }
+    fun checkNow() = launchCheck { controller.checkNow() }
 
-    fun downloadAndInstall() = launchWork { controller.downloadAndInstall() }
+    fun downloadAndInstall() = launchDownload { controller.downloadAndInstall() }
 
-    fun onResume() = launchWork { controller.onResume() }
+    /** Resuming only carries on a permission-blocked install; it must never disturb other work. */
+    fun onResume() {
+        if (resumeJob?.isActive == true) return
+        resumeJob = viewModelScope.launch { controller.onResume() }
+    }
 
-    private fun launchWork(block: suspend () -> Unit) {
-        work?.cancel()
-        work = viewModelScope.launch { block() }
+    private fun launchCheck(block: suspend () -> Unit): Job {
+        checkJob?.cancel()
+        return viewModelScope.launch { block() }.also { checkJob = it }
+    }
+
+    private fun launchDownload(block: suspend () -> Unit): Job {
+        downloadJob?.cancel()
+        return viewModelScope.launch { block() }.also { downloadJob = it }
     }
 }

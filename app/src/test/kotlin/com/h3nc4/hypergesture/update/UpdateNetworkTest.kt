@@ -35,6 +35,7 @@ import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -82,13 +83,21 @@ class UpdateNetworkTest {
 
     private val directory by lazy { File(temp.root, "update") }
 
-    private fun downloader(transport: HttpTransport) = HttpApkDownloader(directory, transport, EmptyCoroutineContext)
+    private fun downloader(
+        transport: HttpTransport,
+        maxBytes: Long = MAX_APK_BYTES,
+        nanoClock: () -> Long = System::nanoTime,
+    ) = HttpApkDownloader(directory, transport, EmptyCoroutineContext, maxBytes = maxBytes, nanoClock = nanoClock)
 
     private fun serving(response: () -> FakeResponse = { FakeResponse(200, apkBytes) }) = FakeTransport(mapOf(apkUrl to response))
 
-    private fun download(transport: HttpTransport, asset: ReleaseAsset = asset()): Pair<DownloadResult, List<Int?>> {
+    private fun download(
+        transport: HttpTransport,
+        asset: ReleaseAsset = asset(),
+        apkDownloader: HttpApkDownloader = downloader(transport),
+    ): Pair<DownloadResult, List<Int?>> {
         val reports = mutableListOf<Int?>()
-        val result = runBlocking { downloader(transport).download(asset) { reports += it } }
+        val result = runBlocking { apkDownloader.download(asset) { reports += it } }
         return result to reports
     }
 
@@ -251,6 +260,78 @@ class UpdateNetworkTest {
             }
         }
         assertEquals(DownloadResult.Failed("reset by peer"), download(dropping).first)
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a declared asset size over the cap fails before any request is made`() {
+        val transport = serving()
+        val (result, _) = download(transport, asset(size = MAX_APK_BYTES + 1))
+        assertEquals(DownloadResult.Failed("apk too large: declared ${MAX_APK_BYTES + 1} bytes exceeds $MAX_APK_BYTES"), result)
+        assertTrue(transport.opened.isEmpty())
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a length header over the cap fails without reading the body`() {
+        val transport = serving { FakeResponse(200, apkBytes, contentLength = MAX_APK_BYTES + 1) }
+        val (result, _) = download(transport, asset(size = 0))
+        assertEquals(DownloadResult.Failed("apk too large: declared ${MAX_APK_BYTES + 1} bytes exceeds $MAX_APK_BYTES"), result)
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a stream that outgrows the cap is aborted and its partial file deleted`() {
+        val transport = serving { FakeResponse(200, apkBytes, contentLength = -1) }
+        val (result, reports) = download(transport, asset(size = 0, sha256 = null), downloader(transport, maxBytes = 100_000))
+        assertEquals(DownloadResult.Failed("apk too large: exceeds 100000 bytes"), result)
+        assertEquals(listOf<Int?>(null), reports)
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a stream with no end is aborted at the cap instead of filling the disk`() {
+        var produced = 0L
+        val endless = serving {
+            FakeResponse(200) {
+                object : InputStream() {
+                    override fun read(): Int {
+                        produced++
+                        return 0
+                    }
+
+                    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                        produced += length
+                        return length
+                    }
+                }
+            }
+        }
+        val (result, _) = download(endless, asset(size = 0, sha256 = null), downloader(endless, maxBytes = 100_000))
+        assertEquals(DownloadResult.Failed("apk too large: exceeds 100000 bytes"), result)
+        assertTrue("produced $produced", produced <= 100_000 + 64 * 1024)
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a byte count that disagrees with the declared size is rejected`() {
+        val short = download(serving(), asset(size = apkBytes.size + 1L)).first
+        assertEquals(DownloadResult.Failed("apk size mismatch: expected ${apkBytes.size + 1} bytes, got ${apkBytes.size}"), short)
+        val long = download(serving(), asset(size = apkBytes.size - 1L)).first
+        assertEquals(DownloadResult.Failed("apk size mismatch: expected ${apkBytes.size - 1} bytes, got ${apkBytes.size}"), long)
+        assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
+    }
+
+    @Test
+    fun `a download that stalls past the total deadline is aborted`() {
+        var tickNanos = 0L
+        val clock: () -> Long = {
+            tickNanos += TimeUnit.MINUTES.toNanos(6)
+            tickNanos
+        }
+        val transport = serving()
+        val (result, _) = download(transport, apkDownloader = downloader(transport, nanoClock = clock))
+        assertEquals(DownloadResult.Failed("apk download timed out"), result)
         assertFalse(File(directory, ReleaseParser.APK_NAME).exists())
     }
 

@@ -103,6 +103,7 @@ class HyperGestureAccessibilityService :
     private var overlay: EdgeTouchOverlay? = null
     private var configuration: GestureConfiguration = GestureConfiguration()
     private var lastGeometry: ScreenGeometry? = null
+    private var lastInstalledConfiguration: GestureConfiguration? = null
     private var navigationObserver: NavigationSettingsObserver? = null
     private var triggerReceivers: List<BroadcastReceiver> = emptyList()
 
@@ -278,17 +279,39 @@ class HyperGestureAccessibilityService :
 
     override fun onInterrupt() = Unit
 
-    private fun installOverlay() {
+    private fun installOverlay(force: Boolean = false) {
         // The master switch is off: the strips come down, so an edge swipe is the phone's
         // own navigation again rather than something this service consumes.
         if (!configuration.enabled) {
             overlay?.remove()
             lastGeometry = null
+            lastInstalledConfiguration = null
             return
         }
         val geometry = ScreenGeometry.current(this, windowManager)
+        val effectiveConfiguration = configuration.copy(platform = platformDefaults())
+        // Settings re-emit for changes a strip does not care about (and for haptics, which
+        // now applies live), so only rebuild the windows when the effective configuration
+        // or geometry actually changed. A partial install is never skipped, so the next
+        // emission — or an explicit reinstall — retries the missing strips.
+        if (
+            !force &&
+            shouldSkipOverlayInstall(
+                lastConfiguration = lastInstalledConfiguration,
+                lastGeometry = lastGeometry,
+                newConfiguration = effectiveConfiguration,
+                newGeometry = geometry,
+                lastInstallComplete = overlay?.isInstalled() ?: false,
+            )
+        ) {
+            overlay?.setHapticsEnabled(effectiveConfiguration.hapticFeedbackEnabled)
+            lastInstalledConfiguration = effectiveConfiguration
+            lastGeometry = geometry
+            return
+        }
+        lastInstalledConfiguration = effectiveConfiguration
         lastGeometry = geometry
-        overlay?.install(configuration.copy(platform = platformDefaults()), geometry)
+        overlay?.install(effectiveConfiguration, geometry)
     }
 
     // Read on every install, so a changed touch and hold delay lands with the next settings
@@ -326,6 +349,8 @@ class HyperGestureAccessibilityService :
         if (::performer.isInitialized) runCatching { performer.dispose() }
         overlay?.remove()
         overlay = null
+        lastGeometry = null
+        lastInstalledConfiguration = null
         handler.removeCallbacksAndMessages(null)
         scope.cancel()
         instance = null
@@ -454,9 +479,22 @@ class HyperGestureAccessibilityService :
 
         fun isOverlayInteractive(): Boolean = instance?.overlay?.isInteractive() ?: false
 
+        /** Edges whose strip attached on the last install; empty when not running. */
+        fun installedEdges(): Set<ScreenEdge> = instance?.overlay?.installedEdges() ?: emptySet()
+
+        /** Expected edges whose strip failed on the last install; empty when not running. */
+        fun failedEdges(): Set<ScreenEdge> = instance?.overlay?.failedEdges() ?: emptySet()
+
+        fun overlayInstalledEdges(): Set<ScreenEdge> = installedEdges()
+
+        fun overlayFailedEdges(): Set<ScreenEdge> = failedEdges()
+
+        /** Edges the last install set out to attach, respecting the side-edge toggles. */
+        fun expectedEdges(): Set<ScreenEdge> = instance?.overlay?.expectedEdges() ?: emptySet()
+
         fun reinstallOverlays(): Boolean {
             val service = instance ?: return false
-            service.handler.post { service.installOverlay() }
+            service.handler.post { service.installOverlay(force = true) }
             return true
         }
 
@@ -471,4 +509,22 @@ class HyperGestureAccessibilityService :
         /** Lets an open screen see the service start or stop without waiting for a resume. */
         val running: StateFlow<Boolean> = runningState.asStateFlow()
     }
+}
+
+/**
+ * Whether [HyperGestureAccessibilityService] can keep its current windows. Haptics is
+ * excluded from the comparison because it now applies live on existing strips via
+ * `EdgeTouchOverlay.setHapticsEnabled`; every other field, platform defaults included,
+ * must match exactly. A partial last install never skips, so a retry stays possible.
+ */
+internal fun shouldSkipOverlayInstall(
+    lastConfiguration: GestureConfiguration?,
+    lastGeometry: ScreenGeometry?,
+    newConfiguration: GestureConfiguration,
+    newGeometry: ScreenGeometry,
+    lastInstallComplete: Boolean,
+): Boolean {
+    if (!lastInstallComplete || lastConfiguration == null || lastGeometry != newGeometry) return false
+    return lastConfiguration.copy(hapticFeedbackEnabled = false) ==
+        newConfiguration.copy(hapticFeedbackEnabled = false)
 }
