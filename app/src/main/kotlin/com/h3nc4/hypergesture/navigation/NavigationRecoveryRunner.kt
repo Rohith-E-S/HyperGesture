@@ -26,6 +26,7 @@ import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.settings.GestureSettingsRepository
 import com.h3nc4.hypergesture.setup.setupState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -181,15 +182,68 @@ internal object SystemShizukuGateway : ShizukuGateway {
 }
 
 /**
+ * Bounded capture for one shell stream: the first [headCapacity] chars and the last
+ * [tailCapacity] chars are kept, with a marker where the middle was dropped. Shell output
+ * is only ever scanned for a trailing marker line, so an unbounded stream must not be able
+ * to grow memory without limit — and the tail is what keeps that marker reachable.
+ */
+internal class BoundedCapture(
+    private val headCapacity: Int = MAX_HEAD_CHARS,
+    private val tailCapacity: Int = MAX_TAIL_CHARS,
+) {
+    private val head = StringBuilder(headCapacity)
+    private val tail = StringBuilder(tailCapacity)
+    private var truncated = false
+
+    @Synchronized
+    fun append(chunk: CharArray, length: Int) {
+        require(length in 0..chunk.size)
+        var offset = 0
+        if (head.length < headCapacity) {
+            val take = minOf(length, headCapacity - head.length)
+            head.append(chunk, 0, take)
+            offset = take
+        }
+        if (offset < length) {
+            truncated = true
+            tail.append(chunk, offset, length - offset)
+            val excess = tail.length - tailCapacity
+            if (excess > 0) tail.delete(0, excess)
+        }
+    }
+
+    fun append(text: String) = append(text.toCharArray(), text.length)
+
+    @Synchronized
+    fun snapshot(): String = if (!truncated) {
+        head.toString()
+    } else {
+        head.toString() + TRUNCATION_MARKER + tail.toString()
+    }
+
+    private companion object {
+        const val MAX_HEAD_CHARS = 16_384
+        const val MAX_TAIL_CHARS = 16_384
+        const val TRUNCATION_MARKER = "\n[output truncated]\n"
+    }
+}
+
+/**
  * Shizuku runs the script as the shell user. Both pipes are drained on background threads
  * before waiting, so a chatty command cannot fill the pipe buffer and deadlock the wait.
- * [runInterruptible] makes cancellation interrupt the wait, and the child is reaped on the
- * way out either way.
+ * [runInterruptible] makes cancellation interrupt the wait; an interruption destroys the
+ * child and propagates, so a cancelled caller never sees a fabricated result.
  */
 internal class ShizukuShellRunner : ShellRunner {
 
     override suspend fun exec(command: String, timeoutSeconds: Long): CommandResult = runInterruptible(Dispatchers.IO) {
-        runCatching { run(command, timeoutSeconds) }.getOrElse { throwable ->
+        try {
+            run(command, timeoutSeconds)
+        } catch (interrupted: InterruptedException) {
+            throw interrupted
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (throwable: Throwable) {
             CommandResult(exitCode = -1, output = throwable.message ?: throwable.javaClass.name)
         }
     }
@@ -200,19 +254,24 @@ internal class ShizukuShellRunner : ShellRunner {
         } catch (t: Throwable) {
             return CommandResult(exitCode = -1, output = t.message ?: t.javaClass.simpleName)
         }
-        val stdout = StringBuilder()
-        val stderr = StringBuilder()
+        val stdout = BoundedCapture()
+        val stderr = BoundedCapture()
         val drainOut = drain(process.inputStream, stdout)
         val drainErr = drain(process.errorStream, stderr)
         // The pipes reach EOF when the shell exits. Asking Shizuku for the process state
         // via waitFor() or isAlive() throws IllegalArgumentException("process hasn't exited")
         // on some versions, so inspect exitValue() safely and report the process as not
-        // having exited rather than fabricating success.
+        // having exited rather than fabricating success. Both drains share one deadline:
+        // timeoutSeconds to run, plus a grace slice for the pipes to reach EOF.
+        val deadlineNanos = System.nanoTime() +
+            TimeUnit.SECONDS.toNanos(timeoutSeconds) +
+            TimeUnit.MILLISECONDS.toNanos(DRAIN_JOIN_MS)
         try {
-            drainOut.join(TimeUnit.SECONDS.toMillis(timeoutSeconds) + DRAIN_JOIN_MS)
-            drainErr.join(DRAIN_JOIN_MS)
+            awaitDrains(drainOut, drainErr, deadlineNanos)
         } catch (interrupted: InterruptedException) {
+            runCatching { process.destroyForcibly() }
             Thread.currentThread().interrupt()
+            throw interrupted
         }
         if (drainOut.isAlive || drainErr.isAlive) {
             runCatching { process.destroyForcibly() }
@@ -227,13 +286,32 @@ internal class ShizukuShellRunner : ShellRunner {
         val exited = exit.isSuccess
         return CommandResult(
             exitCode = exitCode,
-            output = (stdout.toString() + stderr.toString()).trim(),
+            output = (stdout.snapshot() + stderr.snapshot()).trim(),
             timedOut = !exited,
         )
     }
 
-    private fun drain(stream: InputStream, sink: StringBuilder) = Thread({
-        runCatching { stream.bufferedReader().use { sink.append(it.readText()) } }
+    /** Waits for both drains, but never past [deadlineNanos] however they interleave. */
+    private fun awaitDrains(first: Thread, second: Thread, deadlineNanos: Long) {
+        while (first.isAlive || second.isAlive) {
+            val remainingNanos = deadlineNanos - System.nanoTime()
+            if (remainingNanos <= 0) return
+            val target = if (first.isAlive) first else second
+            target.join(remainingNanos / 1_000_000, (remainingNanos % 1_000_000).toInt())
+        }
+    }
+
+    private fun drain(stream: InputStream, capture: BoundedCapture) = Thread({
+        runCatching {
+            stream.bufferedReader().use { reader ->
+                val chunk = CharArray(DRAIN_CHUNK_CHARS)
+                while (true) {
+                    val read = reader.read(chunk)
+                    if (read < 0) break
+                    capture.append(chunk, read)
+                }
+            }
+        }
     }, "shizuku-shell-drain").apply {
         isDaemon = true
         start()
@@ -241,6 +319,7 @@ internal class ShizukuShellRunner : ShellRunner {
 
     private companion object {
         const val DRAIN_JOIN_MS = 1_000L
+        const val DRAIN_CHUNK_CHARS = 1_024
 
         @Volatile
         private var method: Method? = null
@@ -343,6 +422,9 @@ internal object NavigationRecoveryScript {
             )
         }
     }.joinToString("\n")
+
+    /** Undoes the device-wide half of [ShizukuKeepAlive.commands]; see its restoreCommands. */
+    fun buildRestoreShizukuKeepAlive(): String = ShizukuKeepAlive.restoreCommands().joinToString("\n")
 
     /**
      * @param onFailure appended to the writes that matter for setup, so the generated script
@@ -496,10 +578,71 @@ internal class NavigationRecoveryRunner(
     private val scope: CoroutineScope,
 ) {
     private val repairMutex = Mutex()
+    private val launchLock = Any()
+    private val pendingLaunches = mutableListOf<PendingLaunch>()
+    private var leaderRunning = false
 
+    private class PendingLaunch(
+        val trigger: RecoveryTrigger,
+        val force: Boolean,
+        val completion: CompletableDeferred<Unit> = CompletableDeferred(),
+    )
+
+    /**
+     * The returned job completes only when the pass representing this launch has run: a
+     * delayed launch waits out its delay first, then folds into the leader's pending batch
+     * like any other, so [NavigationRecoveryReceiver]'s goAsync hold is preserved.
+     */
     fun launch(trigger: RecoveryTrigger, force: Boolean = false, delayMs: Long = 0): Job = scope.launch {
         if (delayMs > 0) delay(delayMs)
-        run(trigger, force)
+        val request = PendingLaunch(trigger, force)
+        enqueueLaunch(request)
+        request.completion.await()
+    }
+
+    private fun enqueueLaunch(request: PendingLaunch) {
+        val startLeader = synchronized(launchLock) {
+            pendingLaunches += request
+            if (leaderRunning) {
+                false
+            } else {
+                leaderRunning = true
+                true
+            }
+        }
+        if (startLeader) scope.launch { runLaunchLoop() }
+    }
+
+    /**
+     * One leader drains [pendingLaunches] in batches, so a storm of triggers folds into
+     * passes instead of queueing a repair per trigger. Requests that land mid-pass form the
+     * next batch, which probes first and so spawns no shell when the pass before it already
+     * repaired the values. A batch runs forced when any of its launches asked for it, and
+     * records under the first launch's trigger.
+     */
+    private suspend fun runLaunchLoop() {
+        while (true) {
+            val batch = synchronized(launchLock) {
+                if (pendingLaunches.isEmpty()) {
+                    leaderRunning = false
+                    return
+                }
+                pendingLaunches.toList().also { pendingLaunches.clear() }
+            }
+            try {
+                run(batch.first().trigger, batch.any { it.force })
+                batch.forEach { it.completion.complete(Unit) }
+            } catch (cancelled: CancellationException) {
+                val stranded = synchronized(launchLock) {
+                    leaderRunning = false
+                    pendingLaunches.toList().also { pendingLaunches.clear() }
+                }
+                (batch + stranded).forEach { it.completion.completeExceptionally(cancelled) }
+                throw cancelled
+            } catch (throwable: Throwable) {
+                batch.forEach { it.completion.completeExceptionally(throwable) }
+            }
+        }
     }
 
     /** Probes first, so a steady state spawns no process at all. */
@@ -520,17 +663,19 @@ internal class NavigationRecoveryRunner(
         // The repair writes gestural navigation and disables the three-button overlay, which
         // takes away the only navigation a user has when accessibility is not actually live.
         // HyperOS can revoke it across a reboot or battery saver, so the stored setup is not enough either.
-        ensureSetup(availability, hyperOs)?.let { return finish(it, trigger) }
+        ensureSetup(availability, hyperOs)?.let { return finishLocked(it, trigger) }
         if (!forceRun && valuesAreCorrect(hyperOs)) {
-            return finish(availability.status(), trigger)
+            return finishLocked(availability.status(), trigger)
         }
         if (availability != ShizukuAvailability.Available) {
-            return finish(availability.status(), trigger)
+            return finishLocked(availability.status(), trigger)
         }
 
         return repairMutex.withLock {
-            // A run that queued behind another may already have repaired the values.
+            // A run that queued behind another may already have repaired the values, and the
+            // user may have turned gestures off while it waited: never hide the bar then.
             if (!store.isEnabled()) return@withLock null
+            if (!gesturesEnabled()) return@withLock finishWithButtonsLocked(trigger)
             ensureSetupLocked(hyperOs)?.let { return@withLock finish(it, trigger) }
             if (!forceRun && valuesAreCorrect(hyperOs)) {
                 return@withLock finish(RecoveryStatus.VERIFIED, trigger)
@@ -562,10 +707,13 @@ internal class NavigationRecoveryRunner(
     }
 
     /** The switch turned gestures off, so a bar a repair hid has to come back. */
-    private suspend fun finishWithButtons(trigger: RecoveryTrigger): RecoveryStatus = repairMutex.withLock {
+    private suspend fun finishWithButtons(trigger: RecoveryTrigger): RecoveryStatus = repairMutex.withLock { finishWithButtonsLocked(trigger) }
+
+    /** Caller holds [repairMutex]. */
+    private suspend fun finishWithButtonsLocked(trigger: RecoveryTrigger): RecoveryStatus {
         val restored = restoreButtonsLocked()
         // A restore that left the bar hidden is a failure, not a quiet gestures-off.
-        finish(
+        return finish(
             if (restored) RecoveryStatus.GESTURES_OFF else RecoveryStatus.COMMAND_FAILED,
             trigger,
         )
@@ -578,6 +726,22 @@ internal class NavigationRecoveryRunner(
      * True when the buttons are usable: they were never hidden, or this restored them.
      */
     suspend fun restoreButtons(): Boolean = repairMutex.withLock { restoreButtonsLocked() }
+
+    /**
+     * Puts the phantom-process monitor and the ceiling behind it back to their platform
+     * defaults, undoing the device-wide half of the keep-alive a forced repair applied.
+     * Best effort, like [restoreButtons]: false when Shizuku cannot run it. Serialized on
+     * [repairMutex], so a repair already in flight finishes (and re-applies) first, and a
+     * queued run re-checks [RecoveryStore.isEnabled] before it could re-apply afterwards.
+     */
+    suspend fun restoreShizukuKeepAlive(): Boolean = repairMutex.withLock {
+        if (gateway.availability() != ShizukuAvailability.Available) return@withLock false
+        val script = NavigationRecoveryScript.buildRestoreShizukuKeepAlive()
+        runCatching {
+            val result = shell.exec(script, SHELL_TIMEOUT_SECONDS)
+            !result.timedOut && result.exitCode == 0
+        }.getOrElse { if (it is CancellationException) throw it else false }
+    }
 
     /** Removes HyperGesture from enabled_accessibility_services through Shizuku. */
     suspend fun disableAccessibilityService(): Boolean = repairMutex.withLock {
@@ -685,6 +849,12 @@ internal class NavigationRecoveryRunner(
     private fun buttonsHidden(): Boolean = NavigationSettingTargets.buttonsHidden(
         runCatching { settings.navigationValues() }.getOrDefault(emptyMap()),
     )
+
+    /**
+     * Records a probe outcome under [repairMutex] like every other outcome, so concurrent
+     * triggers cannot overwrite each other's status out of order.
+     */
+    private suspend fun finishLocked(status: RecoveryStatus, trigger: RecoveryTrigger): RecoveryStatus = repairMutex.withLock { finish(status, trigger) }
 
     private suspend fun finish(status: RecoveryStatus, trigger: RecoveryTrigger): RecoveryStatus {
         store.record(status, trigger, now())
