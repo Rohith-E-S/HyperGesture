@@ -39,6 +39,19 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
+ * Typed kind of a gesture failure, alongside the human-readable message kept for the
+ * diagnostics panel.
+ *
+ * Defined producer-side in the service package; it may be relocated to
+ * `com.h3nc4.hypergesture.diagnostics` during merge with the diagnostics UI.
+ */
+enum class FailureKind {
+    USAGE_ACCESS,
+    ASSISTANT,
+    OTHER,
+}
+
+/**
  * MIUI/HyperOS occasionally returns `false` from
  * [AccessibilityService.performGlobalAction] for no clear reason, so failures are
  * recorded for the diagnostics panel instead of looking like a recognizer bug.
@@ -110,6 +123,7 @@ class GestureActionPerformer internal constructor(
             .getOrElse { throwable ->
                 val message = "${action.id}: performGlobalAction threw ${throwable.javaClass.name}"
                 lastFailure = message
+                lastFailureKind = FailureKind.OTHER
                 failureRecorder("global action", throwable, message)
                 return false
             }
@@ -117,6 +131,7 @@ class GestureActionPerformer internal constructor(
             // No retry: a repeated global action can double-navigate.
             val message = "${action.id}: performGlobalAction returned false"
             lastFailure = message
+            lastFailureKind = FailureKind.OTHER
             failureRecorder("global action", null, message)
         }
         return performed
@@ -132,6 +147,7 @@ class GestureActionPerformer internal constructor(
             if (result.exitCode != 0 || result.timedOut) {
                 val message = "unpin: am task lock stop failed (${result.exitCode})"
                 lastFailure = message
+                lastFailureKind = FailureKind.OTHER
                 FailureLog.record(service, "unpin app", message = message)
                 return@launch
             }
@@ -148,6 +164,7 @@ class GestureActionPerformer internal constructor(
     private fun circleToSearch(): Boolean {
         val problem = circleToSearchLauncher() ?: return true
         lastCircleToSearchFailure = problem
+        lastCircleToSearchFailureKind = FailureKind.ASSISTANT
         failureRecorder("circle to search", null, problem)
         Log.w(TAG, "CIRCLE_TO_SEARCH_FAILED $problem")
         toastDisplayer()
@@ -168,12 +185,22 @@ class GestureActionPerformer internal constructor(
             private set
 
         @Volatile
+        var lastCircleToSearchFailureKind: FailureKind? = null
+            private set
+
+        @Volatile
         var lastFailure: String? = null
+            private set
+
+        @Volatile
+        var lastFailureKind: FailureKind? = null
             private set
 
         fun clearFailures() {
             lastCircleToSearchFailure = null
+            lastCircleToSearchFailureKind = null
             lastFailure = null
+            lastFailureKind = null
         }
     }
 }

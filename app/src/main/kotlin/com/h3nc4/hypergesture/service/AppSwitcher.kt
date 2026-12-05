@@ -108,16 +108,13 @@ internal class AppSwitcher(
 
     // The walk is precomputed in prefetchTasks on Dispatchers.IO, so firing normally
     // only reads the cached order. The rare cold path (first swipe, before prefetch
-    // finished) builds synchronously and proceeds instead of failing as not granted.
+    // finished) must not build synchronously on this (main) thread - six hours of usage
+    // events and package queries - so it triggers the asynchronous prefetch and fails
+    // this step as not granted; later steps proceed as before once warmed.
     fun step(toPrevious: Boolean): Boolean {
         if (!isAppSwitchEnabled()) return false
         if (synchronized(this) { engine.walk.isEmpty() }) {
-            val built = buildWalk()
-            synchronized(this) {
-                if (engine.walk.isEmpty()) {
-                    engine.resetWalk(built.apps, built.currentIndex)
-                }
-            }
+            prefetchTasks()
         }
         val (currentWalk, result) = synchronized(this) {
             engine.walk to engine.computeNextStep(toPrevious)
@@ -125,6 +122,7 @@ internal class AppSwitcher(
         when (result) {
             is StepResult.Failure -> {
                 lastFailure = result.message
+                lastFailureKind = result.kind
                 if (currentWalk.isEmpty()) {
                     Log.w(TAG, result.message)
                 }
@@ -136,7 +134,8 @@ internal class AppSwitcher(
                 if (intent == null) {
                     val message = "app switch: $target has no launcher entry"
                     lastFailure = message
-                    synchronized(this) { engine.setFailure(message) }
+                    lastFailureKind = FailureKind.OTHER
+                    synchronized(this) { engine.setFailure(message, FailureKind.OTHER) }
                     Log.w(TAG, message)
                     return false
                 }
@@ -151,7 +150,8 @@ internal class AppSwitcher(
                     .onFailure { throwable ->
                         val message = "app switch: starting $target threw ${throwable.javaClass.name}"
                         lastFailure = message
-                        synchronized(this) { engine.setFailure(message) }
+                        lastFailureKind = FailureKind.OTHER
+                        synchronized(this) { engine.setFailure(message, FailureKind.OTHER) }
                         FailureLog.record(context, "app switcher", throwable = throwable, message = message)
                     }
                     .onSuccess {
@@ -162,6 +162,7 @@ internal class AppSwitcher(
                             }
                         }
                         lastFailure = null
+                        lastFailureKind = null
                     }
                     .isSuccess
             }
@@ -381,8 +382,13 @@ internal class AppSwitcher(
         var lastFailure: String? = null
             private set
 
+        @Volatile
+        var lastFailureKind: FailureKind? = null
+            private set
+
         fun clearFailure() {
             lastFailure = null
+            lastFailureKind = null
         }
     }
 }

@@ -129,6 +129,7 @@ class GestureActionPerformerTest {
         val result = performer.perform(GestureAction.Back)
         assertFalse(result)
         assertEquals("Back: performGlobalAction returned false", GestureActionPerformer.lastFailure)
+        assertEquals(FailureKind.OTHER, GestureActionPerformer.lastFailureKind)
         assertEquals(listOf("Back: performGlobalAction returned false"), recordedFailures)
     }
 
@@ -146,11 +147,12 @@ class GestureActionPerformerTest {
             "Home: performGlobalAction threw java.lang.IllegalStateException",
             GestureActionPerformer.lastFailure,
         )
+        assertEquals(FailureKind.OTHER, GestureActionPerformer.lastFailureKind)
         assertTrue(recordedThrowables.firstOrNull() is IllegalStateException)
     }
 
     @Test
-    fun `clearFailures resets lastFailure and lastCircleToSearchFailure to null`() {
+    fun `clearFailures resets lastFailure and lastCircleToSearchFailure and their kinds to null`() {
         val performer = GestureActionPerformer(
             service = service,
             globalActionPerformer = { false },
@@ -162,10 +164,14 @@ class GestureActionPerformerTest {
         performer.perform(GestureAction.CircleToSearch)
         assertEquals("Back: performGlobalAction returned false", GestureActionPerformer.lastFailure)
         assertEquals("Not available", GestureActionPerformer.lastCircleToSearchFailure)
+        assertEquals(FailureKind.OTHER, GestureActionPerformer.lastFailureKind)
+        assertEquals(FailureKind.ASSISTANT, GestureActionPerformer.lastCircleToSearchFailureKind)
 
         GestureActionPerformer.clearFailures()
         assertNull(GestureActionPerformer.lastFailure)
         assertNull(GestureActionPerformer.lastCircleToSearchFailure)
+        assertNull(GestureActionPerformer.lastFailureKind)
+        assertNull(GestureActionPerformer.lastCircleToSearchFailureKind)
     }
 
     @Test
@@ -180,6 +186,7 @@ class GestureActionPerformerTest {
         val result = performer.perform(GestureAction.CircleToSearch)
         assertFalse(result)
         assertEquals("No CTS assistant configured", GestureActionPerformer.lastCircleToSearchFailure)
+        assertEquals(FailureKind.ASSISTANT, GestureActionPerformer.lastCircleToSearchFailureKind)
         assertTrue(toastShown)
     }
 
@@ -195,6 +202,7 @@ class GestureActionPerformerTest {
         val result = performer.perform(GestureAction.CircleToSearch)
         assertTrue(result)
         assertNull(GestureActionPerformer.lastCircleToSearchFailure)
+        assertNull(GestureActionPerformer.lastCircleToSearchFailureKind)
         assertFalse(toastShown)
     }
 

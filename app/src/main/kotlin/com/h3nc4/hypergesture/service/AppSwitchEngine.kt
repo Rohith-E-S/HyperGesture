@@ -19,7 +19,7 @@ package com.h3nc4.hypergesture.service
 
 internal sealed class StepResult {
     data class Success(val target: String, val nextIndex: Int) : StepResult()
-    data class Failure(val message: String) : StepResult()
+    data class Failure(val message: String, val kind: FailureKind) : StepResult()
 }
 
 internal class AppSwitchEngine(
@@ -37,6 +37,8 @@ internal class AppSwitchEngine(
         private set
     var lastFailure: String? = null
         private set
+    var lastFailureKind: FailureKind? = null
+        private set
 
     fun resetWalk(newWalk: List<String>, initialPosition: Int) {
         walk = newWalk
@@ -51,18 +53,20 @@ internal class AppSwitchEngine(
 
     fun computeNextStep(toPrevious: Boolean): StepResult {
         if (!isAppSwitchEnabled()) {
-            return StepResult.Failure("app switch: disabled")
+            return StepResult.Failure("app switch: disabled", FailureKind.OTHER)
         }
         if (walk.isEmpty()) {
             val message = "app switch: no usage events, so usage access is probably not granted"
             lastFailure = message
-            return StepResult.Failure(message)
+            lastFailureKind = FailureKind.USAGE_ACCESS
+            return StepResult.Failure(message, FailureKind.USAGE_ACCESS)
         }
         val next = position + if (toPrevious) 1 else -1
         if (next !in walk.indices) {
             val message = "app switch: nothing ${if (toPrevious) "older" else "newer"} than this"
             lastFailure = message
-            return StepResult.Failure(message)
+            lastFailureKind = FailureKind.OTHER
+            return StepResult.Failure(message, FailureKind.OTHER)
         }
         val target = walk[next]
         return StepResult.Success(target = target, nextIndex = next)
@@ -74,10 +78,12 @@ internal class AppSwitchEngine(
         lastStepWallClock = launchedAt
         lastTarget = target
         lastFailure = null
+        lastFailureKind = null
     }
 
-    fun setFailure(message: String) {
+    fun setFailure(message: String, kind: FailureKind) {
         lastFailure = message
+        lastFailureKind = kind
     }
 
     companion object {

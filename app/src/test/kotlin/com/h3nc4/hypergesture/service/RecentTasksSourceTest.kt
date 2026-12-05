@@ -155,6 +155,27 @@ class RecentTasksSourceTest {
     }
 
     @Test
+    fun `refresh with non-empty unparseable output keeps previously cached tasks`() {
+        var now = 1_000L
+        val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
+        val source = RecentTasksSource(
+            shell = shell,
+            gateway = FakeGateway(),
+            clock = { now },
+            coroutineContext = Dispatchers.Unconfined,
+        )
+        source.refresh()
+        assertEquals(listOf("com.app.one", "com.app.two"), source.cached(5_000L))
+
+        // Non-empty output in a format the parser no longer recognises (drift): the
+        // stale list is kept rather than replaced with an empty one.
+        shell.result = CommandResult(exitCode = 0, output = "unexpected new format\nno tasks here")
+        source.refresh()
+        assertEquals(2, shell.commands.size)
+        assertEquals(listOf("com.app.one", "com.app.two"), source.cached(5_000L))
+    }
+
+    @Test
     fun `cached returns tasks when age is within maxAgeMs`() {
         var now = 1_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
