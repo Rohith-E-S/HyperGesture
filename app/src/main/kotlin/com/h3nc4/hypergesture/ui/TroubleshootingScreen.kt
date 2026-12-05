@@ -232,6 +232,12 @@ private fun DeviceRows(diagnostics: Diagnostics, recoveryState: RecoveryState) {
     ValueRow(stringResource(R.string.diag_service_bound), yesNo(diagnostics.accessibilityServiceEnabled))
     ValueRow(stringResource(R.string.diag_service_running), yesNo(diagnostics.accessibilityServiceRunning))
     ValueRow(stringResource(R.string.diag_overlays_active), yesNo(diagnostics.overlaysInteractive))
+    if (diagnostics.failedOverlayEdges.isNotEmpty()) {
+        ValueRow(
+            stringResource(R.string.diag_failed_overlay_edges),
+            diagnostics.failedOverlayEdges.joinToString { it.name },
+        )
+    }
     ValueRow(stringResource(R.string.diag_integration), integrationLabel(diagnostics.navigationIntegrationId))
     if (diagnostics.navigationIntegrationAvailable) {
         val recoveryLabel = stringResource(

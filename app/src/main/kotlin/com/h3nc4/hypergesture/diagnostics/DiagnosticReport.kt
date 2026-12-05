@@ -52,6 +52,9 @@ internal object DiagnosticReport {
         appendLine("- **Service Running:** ${diagnostics.accessibilityServiceRunning}")
         appendLine("- **Overlays Installed:** ${diagnostics.overlaysInstalled}")
         appendLine("- **Overlays Interactive:** ${diagnostics.overlaysInteractive}")
+        if (diagnostics.failedOverlayEdges.isNotEmpty()) {
+            appendLine("- **Failed Overlay Edges:** ${diagnostics.failedOverlayEdges.joinToString()}")
+        }
         appendLine()
         appendLine("#### Permissions & Settings")
         appendLine("- **Battery Optimization Ignored:** $batteryUnrestricted")

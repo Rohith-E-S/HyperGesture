@@ -23,6 +23,7 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import com.h3nc4.hypergesture.gesture.ScreenEdge
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
 import com.h3nc4.hypergesture.navigation.NavigationMode
 import com.h3nc4.hypergesture.navigation.NavigationModeReader
@@ -72,10 +73,12 @@ data class Diagnostics(
     /** Shown in-app because release builds cannot be read with `adb run-as`. */
     val lastRecordedFailure: String?,
     val appVersionName: String?,
-    /** Typed kind of [lastAppSwitchFailure]. Null until the collector is wired to the producer. */
+    /** Typed kind of [lastAppSwitchFailure]. */
     val lastAppSwitchFailureKind: FailureKind? = null,
-    /** Typed kind of [lastCircleToSearchFailure]. Null until the collector is wired to the producer. */
+    /** Typed kind of [lastCircleToSearchFailure]. */
     val lastCircleToSearchFailureKind: FailureKind? = null,
+    /** Expected edge strips that failed to attach; empty when every expected strip is installed. */
+    val failedOverlayEdges: Set<ScreenEdge> = emptySet(),
 ) {
     val serviceStatus: ServiceStatus
         get() = ServiceStatus.of(
@@ -131,6 +134,7 @@ object DiagnosticsCollector {
             accessibilityServiceRunning = HyperGestureAccessibilityService.isRunning(),
             overlaysInstalled = HyperGestureAccessibilityService.isOverlayInstalled(),
             overlaysInteractive = HyperGestureAccessibilityService.isOverlayInteractive(),
+            failedOverlayEdges = HyperGestureAccessibilityService.failedEdges(),
             navigationIntegrationId = status.integrationId,
             navigationIntegrationAvailable = status.available,
             lastGlobalActionFailure = GestureActionPerformer.lastFailure,

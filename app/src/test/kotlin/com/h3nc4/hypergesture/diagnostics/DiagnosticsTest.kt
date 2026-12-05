@@ -42,6 +42,7 @@ class DiagnosticsTest {
         assertNull(diagnostics.lastAppSwitchFailure)
         assertNull(diagnostics.lastCircleToSearchFailure)
         assertNull(diagnostics.lastRecordedFailure)
+        assertTrue(diagnostics.failedOverlayEdges.isEmpty())
     }
 
     @Test
