@@ -35,13 +35,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import java.io.InputStream
 import java.lang.reflect.Method
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 
 /** The settings recovery maintains; the repair script and the probe are generated from it. */
 internal object NavigationSettingTargets {
@@ -117,6 +120,64 @@ internal object SystemShizukuGateway : ShizukuGateway {
     } catch (_: Exception) {
         ShizukuAvailability.BinderDown
     }
+
+    /**
+     * A tap can land in the moment between Shizuku starting and its binder being called, and
+     * that moment is not a reason to send the user to Settings. So a binder that is still on
+     * its way is waited for, bounded, and whatever is there afterwards is the answer.
+     */
+    suspend fun awaitBinder(timeoutMs: Long = BINDER_WAIT_MS): ShizukuAvailability {
+        if (availability() != ShizukuAvailability.BinderDown) return availability()
+        var listener: Shizuku.OnBinderReceivedListener? = null
+        try {
+            withTimeoutOrNull(timeoutMs) {
+                suspendCancellableCoroutine { continuation ->
+                    val registered = Shizuku.OnBinderReceivedListener {
+                        if (continuation.isActive) continuation.resume(Unit)
+                    }
+                    listener = registered
+                    // Sticky: a binder that came up before this registered still resumes the wait.
+                    Shizuku.addBinderReceivedListenerSticky(registered)
+                    continuation.invokeOnCancellation { Shizuku.removeBinderReceivedListener(registered) }
+                }
+            }
+        } finally {
+            listener?.let { Shizuku.removeBinderReceivedListener(it) }
+        }
+        return availability()
+    }
+
+    /**
+     * The prompt is answered from Shizuku's own callback, which can arrive after the panel has
+     * closed or never at all, so a timeout counts as a no rather than leaving the tap hanging.
+     */
+    suspend fun requestPermission(requestCode: Int, timeoutMs: Long = PERMISSION_WAIT_MS): Boolean {
+        var listener: Shizuku.OnRequestPermissionResultListener? = null
+        val granted = try {
+            withTimeoutOrNull(timeoutMs) {
+                suspendCancellableCoroutine { continuation ->
+                    val registered = Shizuku.OnRequestPermissionResultListener { code, result ->
+                        if (code == requestCode && continuation.isActive) {
+                            continuation.resume(result == PackageManager.PERMISSION_GRANTED)
+                        }
+                    }
+                    listener = registered
+                    // Registered before the prompt: a fast answer must not be missed.
+                    Shizuku.addRequestPermissionResultListener(registered)
+                    continuation.invokeOnCancellation { Shizuku.removeRequestPermissionResultListener(registered) }
+                    runCatching { Shizuku.requestPermission(requestCode) }.onFailure {
+                        if (continuation.isActive) continuation.resume(false)
+                    }
+                }
+            }
+        } finally {
+            listener?.let { Shizuku.removeRequestPermissionResultListener(it) }
+        }
+        return granted == true
+    }
+
+    private const val BINDER_WAIT_MS = 2_000L
+    private const val PERMISSION_WAIT_MS = 60_000L
 }
 
 /**
@@ -701,7 +762,7 @@ internal object NavigationRecoveryRuntime {
  * triggers the recovery runner to hide buttons if turning on, or restores them if turning off.
  */
 internal suspend fun applyGesturesEnabled(context: Context, enabled: Boolean) {
-    GestureSettingsRepository(context).update { it.copy(enabled = enabled) }
+    persistGesturesEnabled(context, enabled)
     val runner = NavigationRecoveryRuntime.runner(context)
     if (enabled) {
         runner.launch(RecoveryTrigger.MANUAL)
@@ -710,4 +771,13 @@ internal suspend fun applyGesturesEnabled(context: Context, enabled: Boolean) {
         // the status card then says out loud.
         withContext(Dispatchers.IO) { runner.restoreButtons() }
     }
+}
+
+/**
+ * Only the stored state, with no repair behind it: a tile that enables through Shizuku has to
+ * write the switch's answer first and grant second, so the repair cannot hold the lock the
+ * grant's own restore needs. The repair is launched separately once the service is live.
+ */
+internal suspend fun persistGesturesEnabled(context: Context, enabled: Boolean) {
+    GestureSettingsRepository(context).update { it.copy(enabled = enabled) }
 }
