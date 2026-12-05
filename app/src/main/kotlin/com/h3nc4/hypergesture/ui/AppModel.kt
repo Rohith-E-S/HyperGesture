@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -570,7 +571,6 @@ internal class AppModelHost : ViewModel() {
             scope,
         )
         modelInstance = created
-        created.observe()
         return created
     }
 
@@ -585,6 +585,9 @@ internal fun rememberAppModel(): AppModel {
     val context = LocalContext.current
     val host: AppModelHost = viewModel()
     val model = host.model(context)
+    // Collectors run on the host scope; this effect only kicks them off (idempotently, so a
+    // rotation's re-entry cannot stack duplicates) once composition has committed.
+    LaunchedEffect(model) { model.observe() }
     // The answer can arrive while the dialog has the activity paused, so the listener is held
     // for as long as the model is: a dropped grant would leave the auto-enable unable to start.
     DisposableEffect(model) {

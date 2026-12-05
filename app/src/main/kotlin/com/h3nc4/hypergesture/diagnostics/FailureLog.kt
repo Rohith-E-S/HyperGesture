@@ -57,6 +57,9 @@ object FailureLog {
         message: String? = null,
         timestamp: String = currentTimestamp(),
     ) {
+        // Captured first, at record time: a clear landing while the entry is formatted
+        // still drops this write when the executor eventually runs it.
+        val capturedGeneration = currentGeneration()
         if (throwable != null) {
             Log.e(TAG, "FAILURE [$label] ${message.orEmpty()}", throwable)
         } else {
@@ -73,7 +76,6 @@ object FailureLog {
             timestamp = timestamp,
         )
         val appContext = context.applicationContext ?: context
-        val capturedGeneration = currentGeneration()
         ioExecutor.execute { persistEntry(file(appContext), entry, capturedGeneration) }
     }
 
@@ -99,24 +101,23 @@ object FailureLog {
      * Writes [entry] unless a clear happened after [capturedGeneration] was taken.
      * Returns false when the entry was dropped as stale (or could not be written).
      */
-    internal fun persistEntry(file: File, entry: String, capturedGeneration: Long): Boolean =
-        synchronized(this) {
-            if (capturedGeneration != generation) {
-                false
-            } else {
-                runCatching {
-                    val existing = if (file.exists()) file.readText().trim() else null
-                    val combined = combineEntries(entry, existing, MAX_CHARS)
-                    file.writeText(combined)
-                }.fold(
-                    onSuccess = { true },
-                    onFailure = {
-                        Log.e(TAG, "Could not persist the failure record", it)
-                        false
-                    },
-                )
-            }
+    internal fun persistEntry(file: File, entry: String, capturedGeneration: Long): Boolean = synchronized(this) {
+        if (capturedGeneration != generation) {
+            false
+        } else {
+            runCatching {
+                val existing = if (file.exists()) file.readText().trim() else null
+                val combined = combineEntries(entry, existing, MAX_CHARS)
+                file.writeText(combined)
+            }.fold(
+                onSuccess = { true },
+                onFailure = {
+                    Log.e(TAG, "Could not persist the failure record", it)
+                    false
+                },
+            )
         }
+    }
 
     internal fun formatEntry(
         label: String,
