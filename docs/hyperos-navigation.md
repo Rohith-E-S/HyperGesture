@@ -51,7 +51,7 @@ The app-ops grants (10008, 10021, usage stats), the doze whitelist entry and the
 
 The server HyperGesture talks to is `shizuku_server`, started by the shell (uid 2000). It belongs to no app record, so an app-ops or standby-bucket grant on `moe.shizuku.privileged.api` never reaches it. What ends it while the screen is off is Android's phantom-process monitor, which reaps idle processes that the shell spawned, so a forced run also turns that monitor off (`settings put global settings_enable_monitor_phantom_procs false`, with `max_phantom_processes` raised behind it) and grants Shizuku's own package the same app-ops, doze whitelist and standby bucket. That second half matters for the manager process, which MIUI's cleaner does kill, and which is the only thing that can start the server again afterwards.
 
-None of those commands are tracked: each is appended best effort, so a build that refuses one neither fails nor delays HyperGesture's own grants, which keep their own marker. Undo the phantom-process change with `settings put global settings_enable_monitor_phantom_procs true` and `device_config delete activity_manager max_phantom_processes`; the monitor is device-wide, not per app.
+None of those commands are tracked: each is appended best effort, so a build that refuses one neither fails nor delays HyperGesture's own grants, which keep their own marker. Turning navigation recovery off puts the phantom-process defaults back (`settings put global settings_enable_monitor_phantom_procs true` and `device_config delete activity_manager max_phantom_processes`) through the same shell, best effort — with Shizuku down it silently does not run; the monitor is device-wide, not per app.
 
 ### Triggers
 
