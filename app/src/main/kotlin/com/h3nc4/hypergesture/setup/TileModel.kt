@@ -23,39 +23,19 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import com.h3nc4.hypergesture.R
 
-internal enum class TileTarget { TOGGLE, ACCESSIBILITY_SETTINGS }
-
-/** What the tile shows and where a tap leads, kept apart from TileService so it is testable. */
+/** What the tile shows, kept apart from TileService so it is testable. */
 internal data class TileFace(
     val active: Boolean,
     @param:StringRes val subtitle: Int,
-    val target: TileTarget,
 ) {
     companion object {
         fun of(
             serviceEnabled: Boolean,
             gesturesEnabled: Boolean = true,
-            shizukuAvailable: Boolean = false,
-        ): TileFace = when {
-            !serviceEnabled -> TileFace(
-                active = false,
-                subtitle = R.string.status_inactive,
-                target = if (shizukuAvailable) {
-                    TileTarget.TOGGLE
-                } else {
-                    TileTarget.ACCESSIBILITY_SETTINGS
-                },
-            )
-            gesturesEnabled -> TileFace(
-                active = true,
-                subtitle = R.string.status_active,
-                target = TileTarget.TOGGLE,
-            )
-            else -> TileFace(
-                active = false,
-                subtitle = R.string.status_inactive,
-                target = TileTarget.TOGGLE,
-            )
+        ): TileFace = if (serviceEnabled && gesturesEnabled) {
+            TileFace(active = true, subtitle = R.string.status_active)
+        } else {
+            TileFace(active = false, subtitle = R.string.status_inactive)
         }
     }
 }
@@ -160,7 +140,7 @@ internal class TileToggleCoordinator(private val env: TileEnvironment) {
 
     /**
      * The write that stops the service is the one that races: a tap on again right after this
-     * can be granted while the old serve still holds the switch. So this waits until both read
+     * can be granted while the old service still holds the switch. So this waits until both read
      * stopped, bounded, because a service that refuses to go must not hold the lock forever.
      */
     private suspend fun disable(): TileToggleResult {
@@ -212,16 +192,12 @@ internal class TileToggleCoordinator(private val env: TileEnvironment) {
         }
         var live = awaitServiceLive(GRANT_SETTLE_POLLS)
         if (!live) {
-            val shouldWaitRemaining = if (!env.isServiceSwitchedOn()) {
+            if (!env.isServiceSwitchedOn()) {
                 // A disableSelf or a switch write that landed late can undo the grant a moment
                 // after it, so the same write is asserted once more before giving up on the panel.
                 env.grantAccessibilityViaShizuku()
-            } else {
-                true
             }
-            if (shouldWaitRemaining) {
-                live = awaitServiceLive(GRANT_REMAINING_POLLS)
-            }
+            live = awaitServiceLive(GRANT_REMAINING_POLLS)
         }
         return if (live) {
             env.launchRecovery()

@@ -39,6 +39,7 @@ import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.settings.GestureSettingsRepository
 import com.h3nc4.hypergesture.ui.SHIZUKU_PERMISSION_REQUEST
 import com.h3nc4.hypergesture.ui.isShizukuInstalled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,9 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 import java.lang.ref.WeakReference
 
 // The way back when HyperOS stops the service with the bar hidden, as Control Center still opens.
@@ -60,12 +59,6 @@ import java.lang.ref.WeakReference
 class GestureTileService : TileService() {
 
     private var listeningJob: Job? = null
-    private var binderListenersRegistered = false
-
-    // Control Center can stay open while Shizuku starts or dies, and the tile is the only
-    // place the user would look, so both events redraw it instead of waiting for a re-listen.
-    private val binderReceivedListener = Shizuku.OnBinderReceivedListener { refreshSoon() }
-    private val binderDeadListener = Shizuku.OnBinderDeadListener { refreshSoon() }
 
     override fun onCreate() {
         super.onCreate()
@@ -84,7 +77,6 @@ class GestureTileService : TileService() {
         listening = WeakReference(this)
         // Only a tile in the panel listens, which also covers one added before this was recorded.
         recordAdded(true)
-        registerShizukuListeners()
         val settings = GestureSettingsRepository(applicationContext)
         listeningJob?.cancel()
         listeningJob = writes.launch {
@@ -100,7 +92,6 @@ class GestureTileService : TileService() {
 
     override fun onStopListening() {
         if (listening?.get() === this) listening = null
-        unregisterShizukuListeners()
         listeningJob?.cancel()
         listeningJob = null
     }
@@ -109,12 +100,17 @@ class GestureTileService : TileService() {
         // Everything, binder waits included, happens off the panel's thread: opening Settings
         // from here before asking Shizuku is what the tile exists to avoid.
         writes.launch {
-            toggleMutex.withLock {
-                val result = runCatching {
+            // Drop extra taps while a toggle (including binder/permission waits) is in flight so
+            // they do not queue and flip the switch back a minute later.
+            if (!toggleMutex.tryLock()) return@launch
+            try {
+                val result = try {
                     TileToggleCoordinator(ShizukuTileEnvironment()).toggle()
-                }.getOrElse { throwable ->
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (throwable: Throwable) {
                     FailureLog.record(applicationContext, "gesture tile", throwable = throwable)
-                    return@withLock
+                    return@launch
                 }
                 lastKnownGesturesEnabled = result.gesturesEnabled
                 withContext(Dispatchers.Main) {
@@ -123,6 +119,8 @@ class GestureTileService : TileService() {
                 if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS) {
                     openAccessibilitySettings()
                 }
+            } finally {
+                toggleMutex.unlock()
             }
         }
     }
@@ -139,39 +137,9 @@ class GestureTileService : TileService() {
         }
     }
 
-    private fun registerShizukuListeners() {
-        if (binderListenersRegistered) return
-        binderListenersRegistered = true
-        runCatching {
-            Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
-            Shizuku.addBinderDeadListener(binderDeadListener)
-        }.onFailure {
-            binderListenersRegistered = false
-            FailureLog.record(applicationContext, "gesture tile", throwable = it)
-        }
-    }
-
-    private fun unregisterShizukuListeners() {
-        if (!binderListenersRegistered) return
-        binderListenersRegistered = false
-        runCatching { Shizuku.removeBinderReceivedListener(binderReceivedListener) }
-        runCatching { Shizuku.removeBinderDeadListener(binderDeadListener) }
-    }
-
-    // A listener can still fire while the panel closes, so this drops the redraw then.
-    private fun refreshSoon() {
-        if (!binderListenersRegistered) return
-        writes.launch {
-            withContext(Dispatchers.Main) {
-                runCatching { refresh() }
-            }
-        }
-    }
-
     private fun currentFace() = TileFace.of(
         serviceEnabled = HyperGestureAccessibilityService.isRunning(),
         gesturesEnabled = lastKnownGesturesEnabled ?: true,
-        shizukuAvailable = SystemShizukuGateway.availability() == ShizukuAvailability.Available,
     )
 
     private fun refresh() {
@@ -196,9 +164,13 @@ class GestureTileService : TileService() {
             serviceLive = HyperGestureAccessibilityService.isRunning(),
             gesturesEnabled = settings.read().enabled,
             shizukuState = shizukuState(),
-            shizukuSkipped = runCatching {
+            shizukuSkipped = try {
                 applicationContext.setupState.record.first().shizukuSkipped
-            }.getOrDefault(false),
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            },
         )
 
         override fun isServiceLive(): Boolean = HyperGestureAccessibilityService.isRunning()

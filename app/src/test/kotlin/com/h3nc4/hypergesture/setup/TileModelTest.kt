@@ -29,59 +29,31 @@ import org.junit.Test
 class TileModelTest {
 
     @Test
-    fun `running service with gestures enabled shows an active tile that toggles gestures`() {
+    fun `running service with gestures enabled shows an active tile`() {
         val face = TileFace.of(serviceEnabled = true, gesturesEnabled = true)
         assertTrue(face.active)
         assertEquals(R.string.status_active, face.subtitle)
-        assertEquals(TileTarget.TOGGLE, face.target)
     }
 
     @Test
-    fun `running service with gestures disabled shows an inactive tile that toggles gestures`() {
+    fun `running service with gestures disabled shows an inactive tile`() {
         val face = TileFace.of(serviceEnabled = true, gesturesEnabled = false)
         assertFalse(face.active)
         assertEquals(R.string.status_inactive, face.subtitle)
-        assertEquals(TileTarget.TOGGLE, face.target)
     }
 
     @Test
-    fun `stopped service shows an inactive tile that opens accessibility settings`() {
+    fun `stopped service shows an inactive tile`() {
         val face = TileFace.of(serviceEnabled = false, gesturesEnabled = true)
         assertFalse(face.active)
         assertEquals(R.string.status_inactive, face.subtitle)
-        assertEquals(TileTarget.ACCESSIBILITY_SETTINGS, face.target)
     }
 
     @Test
-    fun `stopped service with gestures disabled still opens accessibility settings`() {
+    fun `stopped service with gestures disabled shows an inactive tile`() {
         val face = TileFace.of(serviceEnabled = false, gesturesEnabled = false)
         assertFalse(face.active)
         assertEquals(R.string.status_inactive, face.subtitle)
-        assertEquals(TileTarget.ACCESSIBILITY_SETTINGS, face.target)
-    }
-
-    @Test
-    fun `stopped service with Shizuku available shows an inactive tile that toggles directly`() {
-        val face = TileFace.of(
-            serviceEnabled = false,
-            gesturesEnabled = true,
-            shizukuAvailable = true,
-        )
-        assertFalse(face.active)
-        assertEquals(R.string.status_inactive, face.subtitle)
-        assertEquals(TileTarget.TOGGLE, face.target)
-    }
-
-    @Test
-    fun `stopped service with gestures disabled and Shizuku available toggles directly`() {
-        val face = TileFace.of(
-            serviceEnabled = false,
-            gesturesEnabled = false,
-            shizukuAvailable = true,
-        )
-        assertFalse(face.active)
-        assertEquals(R.string.status_inactive, face.subtitle)
-        assertEquals(TileTarget.TOGGLE, face.target)
     }
 
     @Test
@@ -203,6 +175,34 @@ class TileModelTest {
     }
 
     @Test
+    fun `a binder that arrives with permission denied prompts and enables when granted`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.BINDER_DOWN)
+        env.binderState = ShizukuTileState.PERMISSION_DENIED
+        env.permissionGranted = true
+        env.onPause = { env.serviceLive = true }
+
+        val result = TileToggleCoordinator(env).toggle()
+
+        assertEquals(TileToggleResult(true, TileToggleOutcome.TOGGLED), result)
+        assertEquals(
+            listOf("awaitBinder", "requestPermission", "persist:true", "grant", "launchRecovery"),
+            env.calls,
+        )
+    }
+
+    @Test
+    fun `a binder that arrives with permission denied keeps stored state when dismissed`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.BINDER_DOWN, gesturesEnabled = true)
+        env.binderState = ShizukuTileState.PERMISSION_DENIED
+        env.permissionGranted = false
+
+        val result = TileToggleCoordinator(env).toggle()
+
+        assertEquals(TileToggleResult(true, TileToggleOutcome.DISMISSED), result)
+        assertEquals(listOf("awaitBinder", "requestPermission"), env.calls)
+    }
+
+    @Test
     fun `a binder that never arrives opens Settings rather than hanging`() = runBlocking {
         // Shizuku is installed but its server is stopped, so waiting cannot help.
         val env = FakeTileEnvironment(shizuku = ShizukuTileState.BINDER_DOWN, gesturesEnabled = true)
@@ -227,14 +227,33 @@ class TileModelTest {
     }
 
     @Test
-    fun `a denied permission is dismissed and never opens Settings`() = runBlocking {
-        val env = FakeTileEnvironment(shizuku = ShizukuTileState.PERMISSION_DENIED)
+    fun `a denied permission is dismissed and preserves stored gestures state without Settings`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.PERMISSION_DENIED, gesturesEnabled = true)
         env.permissionGranted = false
 
         val result = TileToggleCoordinator(env).toggle()
 
-        assertEquals(TileToggleResult(false, TileToggleOutcome.DISMISSED), result)
+        assertEquals(TileToggleResult(true, TileToggleOutcome.DISMISSED), result)
         assertEquals(listOf("requestPermission"), env.calls)
+    }
+
+    @Test
+    fun `a failed re-grant still waits out the remaining bind budget`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.AVAILABLE)
+        env.switchedOn = false
+        env.onGrant = {
+            if (env.grants == 2) env.granted = false
+        }
+        env.onPause = {
+            if (env.pauses >= 15) env.serviceLive = true
+        }
+
+        val result = TileToggleCoordinator(env).toggle()
+
+        assertEquals(TileToggleResult(true, TileToggleOutcome.TOGGLED), result)
+        assertEquals(2, env.grants)
+        assertEquals(15, env.pauses)
+        assertEquals("launchRecovery", env.calls.last())
     }
 
     @Test
@@ -302,7 +321,7 @@ class TileModelTest {
     }
 
     @Test
-    fun `a stopped service with gestures off is enabled locally without Shizuku`() = runBlocking {
+    fun `a live service with gestures off is enabled locally without Shizuku`() = runBlocking {
         val env = FakeTileEnvironment(serviceLive = true, gesturesEnabled = false)
 
         val result = TileToggleCoordinator(env).toggle()
@@ -328,9 +347,10 @@ class TileModelTest {
         assertEquals(TileToggleResult(false, TileToggleOutcome.TOGGLED), result)
         assertEquals(3, env.pauses)
         assertEquals(listOf(100L, 100L, 100L), env.pausedMs)
-        assertEquals("persist:false", env.calls[0])
-        assertEquals("restoreButtons", env.calls[1])
-        assertTrue(env.calls.contains("stateChanged:false"))
+        assertEquals(
+            listOf("persist:false", "restoreButtons", "disable", "stateChanged:false"),
+            env.calls,
+        )
     }
 
     @Test
