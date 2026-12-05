@@ -240,10 +240,47 @@ class SetupChecklistTest {
     }
 
     @Test
-    fun `a granted shizuku reads done while the manual steps are still left`() {
+    fun `a granted shizuku stays to do while the manual steps are still left`() {
+        // A permission granted before the app was opened is not a running service: the row stands
+        // for the auto-enable, which has to run without waiting for the HyperOS confirmations.
         val facts = hyperOsFirstRun.copy(shizukuStatus = ShizukuSetupStatus.GRANTED)
-        assertEquals(StepState.DONE, state(facts, SetupStep.SHIZUKU))
-        assertFalse(SetupChecklist.evaluate(facts).essentialsDone)
+        val list = SetupChecklist.evaluate(facts)
+        assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
+        assertFalse(list.essentialsDone)
+    }
+
+    @Test
+    fun `a pre-granted shizuku on HyperOS with Autostart unconfirmed still has the service to enable`() {
+        // The reported bug: Shizuku and the battery were already granted, but Autostart was not
+        // confirmed yet, so the row said "Permission granted" with the service still off.
+        val facts = hyperOsFirstRun.copy(
+            shizukuStatus = ShizukuSetupStatus.GRANTED,
+            batteryUnrestricted = true,
+            service = ServiceStatus.OFF,
+        )
+        val list = SetupChecklist.evaluate(facts)
+        assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
+        assertEquals(StepState.DONE, list[SetupStep.BATTERY]?.state)
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
+        assertFalse(list.essentialsDone)
+    }
+
+    @Test
+    fun `a pre-granted shizuku that finished reads done and leaves Autostart to the user`() {
+        val facts = hyperOsFirstRun.copy(
+            shizukuStatus = ShizukuSetupStatus.GRANTED,
+            batteryUnrestricted = true,
+            service = ServiceStatus.WORKING,
+            restrictedSettingsConfirmed = true,
+        )
+        val list = SetupChecklist.evaluate(facts)
+        assertEquals(StepState.DONE, list[SetupStep.SHIZUKU]?.state)
+        assertEquals(StepState.DONE, list[SetupStep.RESTRICTED_SETTINGS]?.state)
+        assertEquals(StepState.DONE, list[SetupStep.ACCESSIBILITY]?.state)
+        assertEquals(StepState.DONE, list[SetupStep.BATTERY]?.state)
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
+        assertFalse(list.essentialsDone)
     }
 
     @Test

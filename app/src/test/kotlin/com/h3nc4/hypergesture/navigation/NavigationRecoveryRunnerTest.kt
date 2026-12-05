@@ -469,16 +469,6 @@ class NavigationRecoveryRunnerTest {
     }
 
     @Test
-    fun `enableAccessibilityService runs restore script when Shizuku is available`() = runBlocking {
-        val f = Fixture(this)
-        assertTrue(f.runner.enableAccessibilityService())
-
-        val script = f.shell.commands.single()
-        assertTrue(script.contains("enabled_accessibility_services"))
-        assertTrue(script.contains("com.h3nc4.hypergesture/com.h3nc4.hypergesture.service.HyperGestureAccessibilityService"))
-    }
-
-    @Test
     fun `disableAccessibilityService runs disable script when Shizuku is available`() = runBlocking {
         val f = Fixture(this)
         assertTrue(f.runner.disableAccessibilityService())
@@ -490,11 +480,10 @@ class NavigationRecoveryRunnerTest {
     }
 
     @Test
-    fun `accessibility service toggles skip shell when Shizuku is unavailable`() = runBlocking {
+    fun `disableAccessibilityService skips shell when Shizuku is unavailable`() = runBlocking {
         val f = Fixture(this)
         f.gateway.availability = ShizukuAvailability.BinderDown
 
-        assertFalse(f.runner.enableAccessibilityService())
         assertFalse(f.runner.disableAccessibilityService())
         assertTrue(f.shell.commands.isEmpty())
     }
@@ -577,6 +566,56 @@ class NavigationRecoveryRunnerTest {
         assertFalse(f.runner.grantSetupPermissions(restrictedSettingsApply = true, includeBattery = true))
 
         assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `setup permissions leave a live service list alone`() {
+        // Rewriting the list would unbind a service that is already running, so a caller whose
+        // service is live leaves that part out and keeps the switches untouched.
+        val script = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = true,
+            includeAccessibility = false,
+        )
+
+        assertFalse(script.contains("enabled_accessibility_services"))
+        assertFalse(script.contains("accessibility_enabled"))
+        assertTrue("the app-op still rides along", script.contains("ACCESS_RESTRICTED_SETTINGS"))
+        assertTrue(script.contains("deviceidle whitelist"))
+        assertTrue(script.endsWith("exit ${'$'}setup_failed"))
+    }
+
+    @Test
+    fun `setup permissions can grant only the battery exemption`() = runBlocking {
+        val f = Fixture(this)
+        f.shell.result = CommandResult(exitCode = 0, output = "SETUP_GRANTS=1")
+
+        assertTrue(
+            f.runner.grantSetupPermissions(
+                restrictedSettingsApply = false,
+                includeBattery = true,
+                includeAccessibility = false,
+            ),
+        )
+
+        val script = f.shell.commands.single()
+        assertFalse(script.contains("ACCESS_RESTRICTED_SETTINGS"))
+        assertFalse(script.contains("enabled_accessibility_services"))
+        assertTrue(script.contains("deviceidle whitelist +com.h3nc4.hypergesture"))
+    }
+
+    @Test
+    fun `setup permissions still rewrite the service list by default`() {
+        // The default is the full grant: every existing caller keeps what it had.
+        val script = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = true,
+        )
+
+        assertTrue(script.contains("settings put secure enabled_accessibility_services"))
+        assertTrue(script.contains("settings put secure accessibility_enabled 1 || setup_failed=1"))
     }
 
     @Test

@@ -44,6 +44,7 @@ import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.ServiceStatus
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import com.h3nc4.hypergesture.navigation.NavigationMode
+import com.h3nc4.hypergesture.setup.StatusCardMode
 import com.h3nc4.hypergesture.ui.theme.success
 import com.h3nc4.hypergesture.ui.theme.warning
 
@@ -53,9 +54,12 @@ internal fun StatusBlock(model: AppModel) {
     val context = LocalContext.current
     val status = model.status
     val configuration = model.configuration
-    // The switch is off while the service is otherwise healthy: the strips are gone by
-    // choice, so there is no accessibility action to offer here.
-    val paused = status == ServiceStatus.WORKING && !configuration.enabled
+    // The switch is off: the strips are gone by choice, so there is no accessibility action to
+    // offer. A stopped service keeps its own state below, whatever the switch says.
+    val cardMode = model.statusCardMode
+    val paused = cardMode == StatusCardMode.PAUSED && status != ServiceStatus.STOPPED
+    // Shizuku is turning the service on, or is about to: the manual prompt would fight it.
+    val shizukuWorking = cardMode == StatusCardMode.SHIZUKU
     val title = when {
         paused -> R.string.status_paused
         else -> when (status) {
@@ -66,6 +70,7 @@ internal fun StatusBlock(model: AppModel) {
     }
     val body = when {
         paused -> R.string.status_paused_body
+        status != ServiceStatus.WORKING && shizukuWorking -> R.string.step_shizuku_applying
         else -> when (status) {
             ServiceStatus.OFF -> R.string.status_off_body
             ServiceStatus.STOPPED -> R.string.status_stopped_body
@@ -121,7 +126,9 @@ internal fun StatusBlock(model: AppModel) {
                 }
             }
             when (status) {
-                ServiceStatus.OFF -> {
+                // The manual prompt asks for something Shizuku is already doing, or for
+                // something the switch has deliberately turned off.
+                ServiceStatus.OFF -> if (!shizukuWorking && !paused) {
                     Button(onClick = { openAccessibility(context) }) {
                         Text(stringResource(R.string.action_turn_on))
                     }
@@ -137,8 +144,10 @@ internal fun StatusBlock(model: AppModel) {
                         }
                     }
                 }
-                ServiceStatus.STOPPED -> Button(onClick = { openAccessibility(context) }) {
-                    Text(stringResource(R.string.action_fix))
+                ServiceStatus.STOPPED -> if (!shizukuWorking) {
+                    Button(onClick = { openAccessibility(context) }) {
+                        Text(stringResource(R.string.action_fix))
+                    }
                 }
                 ServiceStatus.WORKING -> {
                     if (configuration.enabled && !model.diagnostics.overlaysInteractive) {
