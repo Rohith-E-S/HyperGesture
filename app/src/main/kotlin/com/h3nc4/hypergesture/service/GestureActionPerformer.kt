@@ -25,6 +25,7 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import com.h3nc4.hypergesture.R
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.GestureAction
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
@@ -37,19 +38,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-
-/**
- * Typed kind of a gesture failure, alongside the human-readable message kept for the
- * diagnostics panel.
- *
- * Defined producer-side in the service package; it may be relocated to
- * `com.h3nc4.hypergesture.diagnostics` during merge with the diagnostics UI.
- */
-enum class FailureKind {
-    USAGE_ACCESS,
-    ASSISTANT,
-    OTHER,
-}
 
 /**
  * MIUI/HyperOS occasionally returns `false` from

@@ -41,6 +41,9 @@ enum class FailureKind {
 
     /** Circle to Search needs a default assistant, which is missing or unusable. */
     ASSISTANT,
+
+    /** Any other failure (global action refused, no launcher entry, start threw, ...). */
+    OTHER,
 }
 
 /** Everything here stays on the device: rendered in the UI, never transmitted. */
@@ -135,10 +138,8 @@ object DiagnosticsCollector {
             lastCircleToSearchFailure = GestureActionPerformer.lastCircleToSearchFailure,
             lastRecordedFailure = FailureLog.read(context),
             appVersionName = InstalledVersion.name(context),
-            // Producer-owned kinds land with the parallel service change; until the
-            // orchestrator wires them here these stay null and no fix card is shown for them.
-            lastAppSwitchFailureKind = null,
-            lastCircleToSearchFailureKind = null,
+            lastAppSwitchFailureKind = AppSwitcher.lastFailureKind,
+            lastCircleToSearchFailureKind = GestureActionPerformer.lastCircleToSearchFailureKind,
         )
     }
 

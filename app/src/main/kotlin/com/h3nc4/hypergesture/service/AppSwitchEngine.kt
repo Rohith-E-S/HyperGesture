@@ -17,6 +17,8 @@
 
 package com.h3nc4.hypergesture.service
 
+import com.h3nc4.hypergesture.diagnostics.FailureKind
+
 internal sealed class StepResult {
     data class Success(val target: String, val nextIndex: Int) : StepResult()
     data class Failure(val message: String, val kind: FailureKind) : StepResult()

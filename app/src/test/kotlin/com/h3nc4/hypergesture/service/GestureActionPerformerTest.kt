@@ -19,6 +19,7 @@ package com.h3nc4.hypergesture.service
 
 import android.accessibilityservice.AccessibilityService
 import android.view.accessibility.AccessibilityEvent
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import com.h3nc4.hypergesture.gesture.GestureAction
 import org.junit.After
 import org.junit.Assert.assertEquals

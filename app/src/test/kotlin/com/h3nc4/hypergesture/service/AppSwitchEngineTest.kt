@@ -17,6 +17,7 @@
 
 package com.h3nc4.hypergesture.service
 
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

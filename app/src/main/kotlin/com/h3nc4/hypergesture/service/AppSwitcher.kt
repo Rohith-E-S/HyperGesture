@@ -26,6 +26,7 @@ import android.content.pm.PackageManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import com.h3nc4.hypergesture.diagnostics.FailureKind
 import com.h3nc4.hypergesture.diagnostics.FailureLog
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
