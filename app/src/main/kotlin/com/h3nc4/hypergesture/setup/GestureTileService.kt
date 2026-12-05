@@ -29,29 +29,42 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.DiagnosticsCollector
+import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.navigation.NavigationRecoveryRuntime
+import com.h3nc4.hypergesture.navigation.RecoveryTrigger
 import com.h3nc4.hypergesture.navigation.ShizukuAvailability
 import com.h3nc4.hypergesture.navigation.SystemShizukuGateway
-import com.h3nc4.hypergesture.navigation.applyGesturesEnabled
+import com.h3nc4.hypergesture.navigation.persistGesturesEnabled
 import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.settings.GestureSettingsRepository
+import com.h3nc4.hypergesture.ui.SHIZUKU_PERMISSION_REQUEST
+import com.h3nc4.hypergesture.ui.isShizukuInstalled
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 
 // The way back when HyperOS stops the service with the bar hidden, as Control Center still opens.
-// Only the user may turn an accessibility service on. A tap on a stopped tile opens Settings.
+// A tap never jumps to Settings on its own: a binder still binding is waited for, a permission
+// prompt is asked for, and only a Shizuku that is truly gone sends the user out of the panel.
 // When running, a tap toggles gestures on or off, and a hold opens the app.
 class GestureTileService : TileService() {
 
     private var listeningJob: Job? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // The write scope outlives this instance, so it logs through the app context it kept.
+        appContext = applicationContext
+    }
 
     override fun onTileAdded() {
         recordAdded(true)
@@ -77,10 +90,6 @@ class GestureTileService : TileService() {
         refresh()
     }
 
-    private fun recordAdded(added: Boolean) {
-        writes.launch { applicationContext.setupState.set(SetupFlag.TILE_ADDED, added) }
-    }
-
     override fun onStopListening() {
         if (listening?.get() === this) listening = null
         listeningJob?.cancel()
@@ -88,78 +97,49 @@ class GestureTileService : TileService() {
     }
 
     override fun onClick() {
-        val face = currentFace()
-        when (face.target) {
-            TileTarget.TOGGLE -> toggleGestures()
-            TileTarget.ACCESSIBILITY_SETTINGS -> {
-                val target = accessibilityIntent(this)
-                if (isLocked) unlockAndRun { open(target) } else open(target)
-            }
-        }
-    }
-
-    private fun toggleGestures() {
+        // Everything, binder waits included, happens off the panel's thread: opening Settings
+        // from here before asking Shizuku is what the tile exists to avoid.
         writes.launch {
-            toggleMutex.withLock {
-                val serviceEnabled =
-                    DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)
-                val currentGestures = GestureSettingsRepository(applicationContext).read().enabled
-                val next = if (!serviceEnabled) true else !currentGestures
-                val shizukuAvailable =
-                    SystemShizukuGateway.availability() == ShizukuAvailability.Available
-                val runner = NavigationRecoveryRuntime.runner(applicationContext)
-
-                if (next) {
-                    applyGesturesEnabled(applicationContext, true)
-                    if (!serviceEnabled && shizukuAvailable) {
-                        // The whole grant, not only the list write: on Android 13+ the switch
-                        // stays greyed out until ACCESS_RESTRICTED_SETTINGS is allowed, and a
-                        // cached AppOps rejection blocks the write even when it is.
-                        val granted = runner.grantSetupPermissions(
-                            restrictedSettingsApply = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
-                            includeBattery = false,
-                            includeAccessibility = true,
-                        )
-                        if (!granted || !awaitAccessibilityEnabled()) {
-                            withContext(Dispatchers.Main) {
-                                open(accessibilityIntent(this@GestureTileService))
-                            }
-                        }
-                    }
-                } else {
-                    applyGesturesEnabled(applicationContext, false)
-                    if (shizukuAvailable) {
-                        // Disable the accessibility service itself so banking/payment apps
-                        // do not block on it; tapping the tile again restores it.
-                        if (!HyperGestureAccessibilityService.disable()) {
-                            runner.disableAccessibilityService()
-                        }
-                    }
+            // Drop extra taps while a toggle (including binder/permission waits) is in flight so
+            // they do not queue and flip the switch back a minute later.
+            if (!toggleMutex.tryLock()) return@launch
+            try {
+                val result = try {
+                    TileToggleCoordinator(ShizukuTileEnvironment()).toggle()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (throwable: Throwable) {
+                    FailureLog.record(applicationContext, "gesture tile", throwable = throwable)
+                    return@launch
                 }
-                lastKnownGesturesEnabled = next
+                lastKnownGesturesEnabled = result.gesturesEnabled
                 withContext(Dispatchers.Main) {
                     refresh()
                 }
+                if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS) {
+                    openAccessibilitySettings()
+                }
+            } finally {
+                toggleMutex.unlock()
             }
         }
     }
 
-    /**
-     * The service binds a moment after the settings write, so it is given that moment before
-     * the full Accessibility page is opened over the panel.
-     */
-    private suspend fun awaitAccessibilityEnabled(): Boolean {
-        repeat(TILE_ACCESSIBILITY_POLLS) {
-            if (DiagnosticsCollector.isAccessibilityServiceEnabled(applicationContext)) return true
-            delay(TILE_ACCESSIBILITY_POLL_MS)
+    private suspend fun openAccessibilitySettings() {
+        withContext(Dispatchers.Main) {
+            runCatching {
+                val target = accessibilityIntent(this@GestureTileService)
+                if (isLocked) unlockAndRun { open(target) } else open(target)
+            }.onFailure {
+                // A late collapse or a dead binder makes this start throw, which must not crash.
+                FailureLog.record(applicationContext, "gesture tile", throwable = it)
+            }
         }
-        return false
     }
 
     private fun currentFace() = TileFace.of(
-        serviceEnabled = DiagnosticsCollector.isAccessibilityServiceEnabled(this),
+        serviceEnabled = HyperGestureAccessibilityService.isRunning(),
         gesturesEnabled = lastKnownGesturesEnabled ?: true,
-        shizukuAvailable = SystemShizukuGateway.availability() == ShizukuAvailability.Available,
     )
 
     private fun refresh() {
@@ -171,22 +151,110 @@ class GestureTileService : TileService() {
         tile.updateTile()
     }
 
+    /**
+     * The tile's view of the device. Reads are cheap, the writes go through the one repair
+     * runner the app shares, and the grant is split from the recovery it would otherwise hold.
+     */
+    private inner class ShizukuTileEnvironment : TileEnvironment {
+
+        private val settings = GestureSettingsRepository(applicationContext)
+        private val runner = NavigationRecoveryRuntime.runner(applicationContext)
+
+        override suspend fun snapshot(): TileSnapshot = TileSnapshot(
+            serviceLive = HyperGestureAccessibilityService.isRunning(),
+            gesturesEnabled = settings.read().enabled,
+            shizukuState = shizukuState(),
+            shizukuSkipped = try {
+                applicationContext.setupState.record.first().shizukuSkipped
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            },
+        )
+
+        override fun isServiceLive(): Boolean = HyperGestureAccessibilityService.isRunning()
+
+        override fun isServiceSwitchedOn(): Boolean = DiagnosticsCollector.isAccessibilityServiceSwitchedOn(applicationContext)
+
+        override suspend fun awaitBinder() {
+            SystemShizukuGateway.awaitBinder()
+        }
+
+        override suspend fun requestShizukuPermission(): Boolean = SystemShizukuGateway.requestPermission(SHIZUKU_PERMISSION_REQUEST)
+
+        // The whole grant, not only the list write: on Android 13+ the switch stays greyed out
+        // until ACCESS_RESTRICTED_SETTINGS is allowed, and a cached AppOps rejection blocks the
+        // write even when it is.
+        override suspend fun grantAccessibilityViaShizuku(): Boolean = runner.grantSetupPermissions(
+            restrictedSettingsApply = RESTRICTED_SETTINGS_APPLY,
+            includeBattery = false,
+            includeAccessibility = true,
+        )
+
+        override suspend fun disableAccessibilityViaShizuku() {
+            // Disabling the service itself keeps banking and payment apps from blocking on it;
+            // tapping the tile again restores it. The list write is the fallback when no
+            // instance is left to ask.
+            if (!HyperGestureAccessibilityService.disable() &&
+                shizukuState() == ShizukuTileState.AVAILABLE
+            ) {
+                runner.disableAccessibilityService()
+            }
+        }
+
+        override suspend fun persistGesturesEnabled(enabled: Boolean) = persistGesturesEnabled(applicationContext, enabled)
+
+        override suspend fun restoreButtons() {
+            runner.restoreButtons()
+        }
+
+        override suspend fun launchRecovery() {
+            runner.launch(RecoveryTrigger.MANUAL)
+        }
+
+        override suspend fun pause(millis: Long) {
+            delay(millis)
+        }
+
+        override suspend fun onStateChanged(gesturesEnabled: Boolean) {
+            lastKnownGesturesEnabled = gesturesEnabled
+            withContext(Dispatchers.Main) {
+                refresh()
+            }
+        }
+
+        private fun shizukuState(): ShizukuTileState = when {
+            !isShizukuInstalled(applicationContext) -> ShizukuTileState.ABSENT
+            else -> when (SystemShizukuGateway.availability()) {
+                ShizukuAvailability.Available -> ShizukuTileState.AVAILABLE
+                ShizukuAvailability.BinderDown -> ShizukuTileState.BINDER_DOWN
+                ShizukuAvailability.PermissionDenied -> ShizukuTileState.PERMISSION_DENIED
+            }
+        }
+    }
+
     // The Intent overload throws on Android 14+, and the PendingIntent one is missing below it.
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun open(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(
-                PendingIntent.getActivity(
-                    this,
-                    0,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-                ),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+        // A panel that collapsed first, or a dead binder, makes this throw: never a crash.
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startActivityAndCollapse(
+                    PendingIntent.getActivity(
+                        this,
+                        0,
+                        intent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                    ),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                startActivityAndCollapse(intent)
+            }
+        }.onFailure {
+            FailureLog.record(applicationContext, "gesture tile", throwable = it)
         }
     }
 
@@ -195,8 +263,16 @@ class GestureTileService : TileService() {
         fun component(context: Context) = ComponentName(context, GestureTileService::class.java)
 
         // Kept off the service, since the system may destroy it right after onTileRemoved.
-        private val writes = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        private val writes = CoroutineScope(
+            SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, throwable ->
+                // The scope has no Context of its own, so the last service kept one for it.
+                appContext?.let { FailureLog.record(it, "gesture tile", throwable = throwable) }
+            },
+        )
         private val toggleMutex = Mutex()
+
+        @Volatile
+        private var appContext: Context? = null
 
         @Volatile
         private var lastKnownGesturesEnabled: Boolean? = null
@@ -235,9 +311,12 @@ class GestureTileService : TileService() {
         // Settings names it only from API 31, and minSdk 30 falls back to the full list.
         private const val ACCESSIBILITY_DETAILS_SETTINGS =
             "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+    }
 
-        /** Up to five seconds, matching [AppModel], since the system can take a few seconds to bind. */
-        private const val TILE_ACCESSIBILITY_POLLS = 25
-        private const val TILE_ACCESSIBILITY_POLL_MS = 200L
+    private fun recordAdded(added: Boolean) {
+        writes.launch { applicationContext.setupState.set(SetupFlag.TILE_ADDED, added) }
     }
 }
+
+/** Android 13 greys the Accessibility switch out until restricted settings are allowed. */
+private val RESTRICTED_SETTINGS_APPLY = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
