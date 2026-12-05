@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -51,6 +52,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
@@ -128,14 +131,19 @@ internal fun ToggleRow(
     tag: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
+    // One toggleable node for the whole row: the label is merged into it for TalkBack, and
+    // the Switch is visual only (null handler adds no second toggle target). Its testTag
+    // stays on the Switch node in the unmerged tree for e2e.
     ListItem(
         headlineContent = { Text(label) },
         supportingContent = supporting?.let { { SupportingText(it) } },
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.tagged(tag))
+            Switch(checked = checked, onCheckedChange = null, modifier = Modifier.tagged(tag))
         },
         colors = transparentItem,
-        modifier = Modifier.clickable { onChange(!checked) },
+        modifier = Modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+            .semantics(mergeDescendants = true) {},
     )
 }
 

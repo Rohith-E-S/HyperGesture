@@ -70,7 +70,13 @@ internal object DiagnosticReport {
         appendLine("#### Recent Problems")
         appendLine("- **Last Global Action Failure:** ${diagnostics.lastGlobalActionFailure ?: "None"}")
         appendLine("- **Last App Switch Failure:** ${diagnostics.lastAppSwitchFailure ?: "None"}")
+        diagnostics.lastAppSwitchFailureKind?.let { kind ->
+            appendLine("- **Last App Switch Failure Kind:** $kind")
+        }
         appendLine("- **Last Circle to Search Failure:** ${diagnostics.lastCircleToSearchFailure ?: "None"}")
+        diagnostics.lastCircleToSearchFailureKind?.let { kind ->
+            appendLine("- **Last Circle to Search Failure Kind:** $kind")
+        }
         appendLine()
         appendLine("#### Recorded Failure Log")
         val recorded = diagnostics.lastRecordedFailure

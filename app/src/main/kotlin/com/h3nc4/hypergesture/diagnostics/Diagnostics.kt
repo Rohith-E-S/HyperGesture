@@ -31,6 +31,18 @@ import com.h3nc4.hypergesture.service.GestureActionPerformer
 import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.update.InstalledVersion
 
+/**
+ * Why the last app-switch or Circle to Search attempt failed, when the producer can say so
+ * without matching the failure message text. Null means unknown (or not yet wired).
+ */
+enum class FailureKind {
+    /** App switching needs usage access, which has not been granted. */
+    USAGE_ACCESS,
+
+    /** Circle to Search needs a default assistant, which is missing or unusable. */
+    ASSISTANT,
+}
+
 /** Everything here stays on the device: rendered in the UI, never transmitted. */
 data class Diagnostics(
     val androidRelease: String?,
@@ -57,6 +69,10 @@ data class Diagnostics(
     /** Shown in-app because release builds cannot be read with `adb run-as`. */
     val lastRecordedFailure: String?,
     val appVersionName: String?,
+    /** Typed kind of [lastAppSwitchFailure]. Null until the collector is wired to the producer. */
+    val lastAppSwitchFailureKind: FailureKind? = null,
+    /** Typed kind of [lastCircleToSearchFailure]. Null until the collector is wired to the producer. */
+    val lastCircleToSearchFailureKind: FailureKind? = null,
 ) {
     val serviceStatus: ServiceStatus
         get() = ServiceStatus.of(
@@ -64,6 +80,34 @@ data class Diagnostics(
             bound = accessibilityServiceEnabled,
             running = accessibilityServiceRunning,
         )
+
+    companion object {
+        /**
+         * A cheap placeholder with no file IO, package/settings queries or reflection, for
+         * initial UI state on the main thread. The first IO refresh replaces it wholesale.
+         */
+        fun empty(): Diagnostics = Diagnostics(
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            hyperOsVersion = null,
+            miuiVersion = null,
+            navigationMode = NavigationMode.UNKNOWN,
+            accessibilityServiceEnabled = false,
+            accessibilityServiceSwitchedOn = false,
+            accessibilityServiceRunning = false,
+            overlaysInstalled = false,
+            overlaysInteractive = false,
+            navigationIntegrationId = "",
+            navigationIntegrationAvailable = false,
+            lastGlobalActionFailure = null,
+            lastAppSwitchFailure = null,
+            lastCircleToSearchFailure = null,
+            lastRecordedFailure = null,
+            appVersionName = null,
+        )
+    }
 }
 
 object DiagnosticsCollector {
@@ -91,6 +135,10 @@ object DiagnosticsCollector {
             lastCircleToSearchFailure = GestureActionPerformer.lastCircleToSearchFailure,
             lastRecordedFailure = FailureLog.read(context),
             appVersionName = InstalledVersion.name(context),
+            // Producer-owned kinds land with the parallel service change; until the
+            // orchestrator wires them here these stay null and no fix card is shown for them.
+            lastAppSwitchFailureKind = null,
+            lastCircleToSearchFailureKind = null,
         )
     }
 
