@@ -23,6 +23,12 @@ pluginManagement {
     }
 }
 
+// Provisions JDK 21 for the jvmToolchain(21) build on JDK 17-only machines, so no task
+// fails before configuration for want of a locally installed JDK 21.
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {

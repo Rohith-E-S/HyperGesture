@@ -1,19 +1,20 @@
 # Signed releases for Rohith-E-S/HyperGesture.
-# Publishes a release for every code commit on main, built on a hosted runner.
+# Publishes a release for a commit on main only after the Gesture E2E workflow has
+# succeeded for that same SHA. `needs` cannot span workflows, so this workflow runs on
+# workflow_run completion of Gesture E2E and the job checks the conclusion, the
+# original event (a push) and the branch (main) before building anything. A manual
+# workflow_dispatch remains as the escape hatch. The push path filters
+# this workflow used to carry are inherited from e2e.yaml's push trigger, which covers
+# the same app-affecting paths (plus e2e/**).
 
 name: Fork Release
 
 on:
-  push:
-    branches:
-      - "main"
-    # Documentation and CI-only pushes do not change the app, so they ship nothing.
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle.properties"
+  workflow_run:
+    workflows:
+      - "Gesture E2E"
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
@@ -26,27 +27,33 @@ concurrency:
 jobs:
   release:
     name: Build, verify and publish
+    # Only a successful Gesture E2E push run on main releases; the dispatch path is the
+    # manual escape hatch and is not e2e-gated.
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # The SHA e2e actually tested, not wherever main has moved to since.
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
           fetch-depth: 0 # release notes and the previous version tag need history
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
 
       - name: Install SDK packages
         run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
       - name: Restore the release keystore
         env:
@@ -66,8 +73,17 @@ jobs:
           rest="${base#*.}"
           minor="${rest%%.*}"
           patch="${rest#*.}"
-          total=$((10#$major * 100 + 10#$minor * 10 + 10#$patch + 1))
-          version="$((total / 100)).$(((total / 10) % 10)).$((total % 10))"
+          # Next patch component only. scripts/version.sh validates the result, strips
+          # leading zeros with 10# and stamps versionName, so multi-digit components
+          # (1.10.0, 1.0.10) are preserved rather than re-encoded into single digits.
+          version="$((10#${major})).$((10#${minor})).$((10#${patch} + 1))"
+          # A re-run (or a racing dispatch) must fail loudly instead of publishing over
+          # a tag that already exists. The ls-remote half covers tags not yet fetched.
+          if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null \
+             || git ls-remote --tags origin "refs/tags/v${version}" | grep -q .; then
+            echo "::error::tag v${version} already exists; refusing to reuse it. Delete it or bump the previous tag first."
+            exit 1
+          fi
           ./scripts/version.sh "${version}"
           # Android only compares versionCode. Fork builds stay above the small
           # numbers upstream ships, and increase with every run of this workflow.
@@ -78,7 +94,7 @@ jobs:
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-        run: ./gradlew --no-daemon lint test assembleRelease --stacktrace
+        run: ./gradlew --no-daemon spotlessCheck lint test assembleRelease --stacktrace
 
       - name: Verify the APK is signed
         run: |
@@ -89,7 +105,7 @@ jobs:
           sha256sum hypergesture.apk >hypergesture.apk.sha256
 
       - name: Publish the GitHub Release
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: v${{ steps.stamp.outputs.version }}
           name: v${{ steps.stamp.outputs.version }}

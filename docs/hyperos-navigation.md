@@ -78,6 +78,7 @@ HyperOS's watchdog can reset the settings shortly after the broadcast, so a laun
 - `NOT_VERIFIED` — the commands succeeded but the readback did not stick, usually the vendor watchdog reverting them.
 - `SHIZUKU_UNAVAILABLE`, `PERMISSION_DENIED` — no repair was attempted.
 - `SETUP_INCOMPLETE` — accessibility is not running, or Autostart/Battery are not done, so no repair was attempted and the navigation buttons were left alone.
+- `GESTURES_OFF` — the app's own **Use gestures** switch is off, so no repair was attempted and any hidden navigation buttons were put back; a restore that leaves the bar hidden reports `COMMAND_FAILED` instead.
 - `DISABLED` — recovery is off.
 
 The readback outranks the exit code: a timed-out script that landed both values still reports `VERIFIED`. The card shows the status, when the last check ran, and which trigger caused it. Legacy `WRITE_FAILED` records from older builds read as `COMMAND_FAILED`.
