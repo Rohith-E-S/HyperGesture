@@ -437,9 +437,6 @@ internal class AppModel(
                 if (!ok) {
                     shizukuAutoEnableFailed = true
                 } else {
-                    if (plan.needsRestricted) {
-                        setupState.set(SetupFlag.RESTRICTED_SETTINGS_CONFIRMED, true)
-                    }
                     // Android binds the service a moment after the shell writes the setting, so
                     // the live instance is polled before calling the run a failure. Nothing was
                     // written when the service was already live, so there is nothing to wait for.
@@ -449,6 +446,9 @@ internal class AppModel(
                         delay(SHIZUKU_SERVICE_POLL_MS)
                         serviceRunning = HyperGestureAccessibilityService.isRunning()
                         polls++
+                    }
+                    if (plan.needsRestricted && serviceRunning) {
+                        setupState.set(SetupFlag.RESTRICTED_SETTINGS_CONFIRMED, true)
                     }
                     val batteryNow = withContext(Dispatchers.IO) { batteryUnrestricted(context) }
                     batteryUnrestricted = batteryNow
