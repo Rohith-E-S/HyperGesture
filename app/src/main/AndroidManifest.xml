@@ -95,6 +95,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Wakes Shizuku's foreground observer when the tile starts without an Activity. -->
+        <activity
+            android:name=".setup.ShizukuBinderActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:finishOnTaskLaunch="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.HyperGesture.Translucent" />
+
         <!-- exported so the system can bind it; the permission limits that to the system. -->
         <service
             android:name=".service.HyperGestureAccessibilityService"

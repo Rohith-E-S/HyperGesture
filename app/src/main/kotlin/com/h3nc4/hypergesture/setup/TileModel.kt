@@ -196,8 +196,16 @@ internal class TileToggleCoordinator(private val env: TileEnvironment) {
                 // A disableSelf or a switch write that landed late can undo the grant a moment
                 // after it, so the same write is asserted once more before giving up on the panel.
                 env.grantAccessibilityViaShizuku()
+                live = awaitServiceLive(GRANT_REMAINING_POLLS)
+            } else {
+                // Give a slow bind more time before touching the switch; only if it remains
+                // unbound after that do we strip and re-assert once.
+                live = awaitServiceLive(GRANT_SLOW_BIND_POLLS)
+                if (!live) {
+                    env.grantAccessibilityViaShizuku()
+                    live = awaitServiceLive(GRANT_RETRY_POLLS)
+                }
             }
-            live = awaitServiceLive(GRANT_REMAINING_POLLS)
         }
         return if (live) {
             env.launchRecovery()
@@ -220,6 +228,8 @@ internal class TileToggleCoordinator(private val env: TileEnvironment) {
         const val LIVE_POLL_MS = 200L
         const val GRANT_SETTLE_POLLS = 10
         const val GRANT_REMAINING_POLLS = 30
+        const val GRANT_SLOW_BIND_POLLS = 15
+        const val GRANT_RETRY_POLLS = 15
         const val DISABLE_POLL_MS = 100L
         const val DISABLE_POLLS = 15
     }

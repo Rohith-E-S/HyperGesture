@@ -294,6 +294,35 @@ class TileModelTest {
     }
 
     @Test
+    fun `a stalled bind with the switch still on re-grants once after the slow-bind window`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.AVAILABLE)
+        env.switchedOn = true
+        env.onGrant = {
+            if (env.grants == 2) env.serviceLive = true
+        }
+
+        val result = TileToggleCoordinator(env).toggle()
+
+        assertEquals(TileToggleResult(true, TileToggleOutcome.TOGGLED), result)
+        assertEquals(2, env.grants)
+        assertEquals(25, env.pauses)
+        assertEquals("launchRecovery", env.calls.last())
+    }
+
+    @Test
+    fun `a stalled bind that never comes live after the retry opens Settings`() = runBlocking {
+        val env = FakeTileEnvironment(shizuku = ShizukuTileState.AVAILABLE)
+        env.switchedOn = true
+
+        val result = TileToggleCoordinator(env).toggle()
+
+        assertEquals(TileToggleResult(true, TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS), result)
+        assertEquals(2, env.grants)
+        assertEquals(40, env.pauses)
+        assertTrue(env.calls.none { it == "launchRecovery" })
+    }
+
+    @Test
     fun `recovery is launched only once the service is live`() = runBlocking {
         val env = FakeTileEnvironment(shizuku = ShizukuTileState.AVAILABLE)
         env.onGrant = { env.calls += "granted" }
