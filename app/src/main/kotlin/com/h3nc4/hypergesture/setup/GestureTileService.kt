@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
 
 // The way back when HyperOS stops the service with the bar hidden, as Control Center still opens.
@@ -104,8 +105,9 @@ class GestureTileService : TileService() {
             // they do not queue and flip the switch back a minute later.
             if (!toggleMutex.tryLock()) return@launch
             try {
+                val env = ShizukuTileEnvironment()
                 val result = try {
-                    TileToggleCoordinator(ShizukuTileEnvironment()).toggle()
+                    TileToggleCoordinator(env).toggle()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (throwable: Throwable) {
@@ -116,7 +118,9 @@ class GestureTileService : TileService() {
                 withContext(Dispatchers.Main) {
                     refresh()
                 }
-                if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS) {
+                if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS &&
+                    !env.settingsOpenedDuringWait
+                ) {
                     openAccessibilitySettings()
                 }
             } finally {
@@ -126,16 +130,37 @@ class GestureTileService : TileService() {
     }
 
     private suspend fun openAccessibilitySettings() {
-        withContext(Dispatchers.Main) {
-            runCatching {
-                val target = accessibilityIntent(this@GestureTileService)
-                if (isLocked) unlockAndRun { open(target) } else open(target)
-            }.onFailure {
-                // A late collapse or a dead binder makes this start throw, which must not crash.
-                FailureLog.record(applicationContext, "gesture tile", throwable = it)
+        val opened = withContext(Dispatchers.Main) {
+            val target = accessibilityIntent(this@GestureTileService)
+            if (isLocked) {
+                runCatching {
+                    unlockAndRun {
+                        if (!open(target)) {
+                            openFallback(target)
+                        }
+                    }
+                    true
+                }.getOrElse {
+                    FailureLog.record(applicationContext, "gesture tile", throwable = it)
+                    false
+                }
+            } else {
+                open(target) || openFallback(target)
             }
         }
+        if (!opened) {
+            // If Android blocked a late start after shade collapse, keep the alert notification up.
+            AccessibilityAlert.refresh(applicationContext)
+        }
     }
+
+    private fun openFallback(intent: Intent): Boolean = runCatching {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        applicationContext.startActivity(intent)
+        true
+    }.onFailure {
+        FailureLog.record(applicationContext, "gesture tile", throwable = it)
+    }.getOrDefault(false)
 
     private fun currentFace() = TileFace.of(
         serviceEnabled = HyperGestureAccessibilityService.isRunning(),
@@ -160,6 +185,10 @@ class GestureTileService : TileService() {
         private val settings = GestureSettingsRepository(applicationContext)
         private val runner = NavigationRecoveryRuntime.runner(applicationContext)
 
+        @Volatile
+        var settingsOpenedDuringWait: Boolean = false
+            private set
+
         override suspend fun snapshot(): TileSnapshot = TileSnapshot(
             serviceLive = HyperGestureAccessibilityService.isRunning(),
             gesturesEnabled = settings.read().enabled,
@@ -178,7 +207,43 @@ class GestureTileService : TileService() {
         override fun isServiceSwitchedOn(): Boolean = DiagnosticsCollector.isAccessibilityServiceSwitchedOn(applicationContext)
 
         override suspend fun awaitBinder() {
-            SystemShizukuGateway.awaitBinder()
+            if (SystemShizukuGateway.awaitBinder(PASSIVE_BINDER_WAIT_MS) != ShizukuAvailability.BinderDown) {
+                return
+            }
+            if (!isShizukuInstalled(applicationContext)) return
+            val request = ShizukuBinderActivity.prepareRequest()
+            val locked = withContext(Dispatchers.Main) { isLocked }
+            val launched = withContext(Dispatchers.Main) {
+                val trampoline = ShizukuBinderActivity.intent(this@GestureTileService)
+                if (locked) {
+                    runCatching {
+                        unlockAndRun {
+                            if (!open(trampoline)) {
+                                ShizukuBinderActivity.cancelRequest(request)
+                            }
+                        }
+                        true
+                    }.getOrElse {
+                        FailureLog.record(applicationContext, "gesture tile", throwable = it)
+                        false
+                    }
+                } else {
+                    open(trampoline)
+                }
+            }
+            if (!launched) {
+                ShizukuBinderActivity.cancelRequest(request)
+                return
+            }
+            val waitMs = if (locked) LOCKED_TRAMPOLINE_WAIT_MS else TRAMPOLINE_WAIT_MS
+            val result = try {
+                withTimeoutOrNull(waitMs) { request.await() }
+            } finally {
+                ShizukuBinderActivity.cancelRequest(request)
+            }
+            if (result == BinderWakeResult.OPENED_SETTINGS) {
+                settingsOpenedDuringWait = true
+            }
         }
 
         override suspend fun requestShizukuPermission(): Boolean = SystemShizukuGateway.requestPermission(SHIZUKU_PERMISSION_REQUEST)
@@ -236,10 +301,10 @@ class GestureTileService : TileService() {
 
     // The Intent overload throws on Android 14+, and the PendingIntent one is missing below it.
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun open(intent: Intent) {
+    private fun open(intent: Intent): Boolean {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // A panel that collapsed first, or a dead binder, makes this throw: never a crash.
-        runCatching {
+        return runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(
                     PendingIntent.getActivity(
@@ -253,9 +318,10 @@ class GestureTileService : TileService() {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             }
+            true
         }.onFailure {
             FailureLog.record(applicationContext, "gesture tile", throwable = it)
-        }
+        }.getOrDefault(false)
     }
 
     companion object {
@@ -311,6 +377,9 @@ class GestureTileService : TileService() {
         // Settings names it only from API 31, and minSdk 30 falls back to the full list.
         private const val ACCESSIBILITY_DETAILS_SETTINGS =
             "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+        private const val PASSIVE_BINDER_WAIT_MS = 350L
+        private const val TRAMPOLINE_WAIT_MS = 2_000L
+        private const val LOCKED_TRAMPOLINE_WAIT_MS = 10_000L
     }
 
     private fun recordAdded(added: Boolean) {
