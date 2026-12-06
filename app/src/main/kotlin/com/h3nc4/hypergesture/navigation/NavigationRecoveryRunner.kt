@@ -448,6 +448,7 @@ internal object NavigationRecoveryScript {
                 ;;
             esac
             settings put secure accessibility_enabled 0
+            (sleep 0.2 2>/dev/null || true)
             settings put secure enabled_accessibility_services "${'$'}new_curr"$onFailure
             settings put secure accessibility_enabled 1$onFailure
         """.trimIndent()
@@ -490,22 +491,26 @@ internal object NavigationRecoveryScript {
             add("setup_failed=0")
             if (restrictedSettingsApply) {
                 // `cmd appops` only exists on newer builds, hence the plain `appops`
-                // fallback; either one lifts the greyed-out switch.
+                // fallback; either one lifts the greyed-out switch. Non-fatal here so a
+                // ROM that blocks shell appops does not abort when the switch is already allowed;
+                // callers verify the live service binding afterwards.
                 add(
                     "(cmd appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null || " +
-                        "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null) || setup_failed=1",
+                        "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null) || true",
                 )
                 add("appops write-settings 2>/dev/null || true")
             }
             if (includeAccessibility) {
                 // Android caches an AppOps rejection in enabled_accessibility_services until the
                 // list itself changes (e2e/device.sh), so an entry that is already there is taken
-                // out before it goes back in.
+                // out and given a moment for AccessibilityManagerService to observe the removal
+                // before it goes back in.
                 add(READ_SERVICES)
                 add("case \":${'$'}curr:\" in")
                 add("  *\":$full:\"*|*\":$short:\"*)")
                 addAll(stripOwnServiceLines(packageName).map { it.prependIndent("    ") })
                 add("    settings put secure enabled_accessibility_services \"${'$'}without_self\" || setup_failed=1")
+                add("    (sleep 0.5 2>/dev/null || sleep 1)")
                 add("    ;;")
                 add("esac")
                 // The re-add re-reads the list, so it appends to whatever the strip just left.
@@ -571,6 +576,7 @@ internal class NavigationRecoveryRunner(
     /** Accessibility running, Autostart confirmed and Battery done, read when a repair is needed. */
     private val setupComplete: suspend () -> Boolean,
     private val serviceEverEnabled: suspend () -> Boolean = { false },
+    private val isAccessibilityRunning: () -> Boolean = { false },
     /** The app's own switch. While it is off the buttons are wanted, not hidden. */
     private val gesturesEnabled: suspend () -> Boolean = { true },
     private val packageName: String,
@@ -697,7 +703,10 @@ internal class NavigationRecoveryRunner(
     /** Caller holds [repairMutex] (it is not reentrant) — the only place the repair runs. */
     private suspend fun ensureSetupLocked(hyperOs: Boolean): RecoveryStatus? {
         if (setupComplete()) return null
-        if (serviceEverEnabled()) {
+        // Never toggle accessibility_enabled 0 -> 1 when the service is already live: missing
+        // Battery/Autostart confirmations leave setupComplete false, and rewriting a live
+        // service can unbind it right after it connected.
+        if (serviceEverEnabled() && !isAccessibilityRunning()) {
             restoreAccessibilityService()
         }
         if (!setupComplete() && buttonsHidden()) {
@@ -899,6 +908,7 @@ internal object NavigationRecoveryRuntime {
             serviceEverEnabled = {
                 runCatching { context.setupState.record.first().serviceEverEnabled }.getOrDefault(false)
             },
+            isAccessibilityRunning = { DiagnosticsCollector.isAccessibilityServiceRunning() },
             gesturesEnabled = { gestureSettings.read().enabled },
             packageName = context.packageName,
             now = System::currentTimeMillis,
