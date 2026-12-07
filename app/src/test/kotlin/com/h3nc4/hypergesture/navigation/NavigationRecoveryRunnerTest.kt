@@ -97,6 +97,7 @@ class NavigationRecoveryRunnerTest {
         var hyperOs = false
         var setupComplete = true
         var serviceEverEnabled = false
+        var accessibilityRunning = false
         var gesturesOn = true
         var now = 1_000L
         val runner = NavigationRecoveryRunner(
@@ -107,6 +108,7 @@ class NavigationRecoveryRunnerTest {
             isHyperOs = { hyperOs },
             setupComplete = { setupComplete },
             serviceEverEnabled = { serviceEverEnabled },
+            isAccessibilityRunning = { accessibilityRunning },
             gesturesEnabled = { gesturesOn },
             packageName = "com.h3nc4.hypergesture",
             now = { now },
@@ -266,6 +268,18 @@ class NavigationRecoveryRunnerTest {
         }
 
         assertEquals(RecoveryStatus.VERIFIED, f.runner.run(RecoveryTrigger.RESUME))
+    }
+
+    @Test
+    fun `incomplete setup leaves a live accessibility service untouched`() = runBlocking {
+        val f = Fixture(this)
+        f.setupComplete = false
+        f.serviceEverEnabled = true
+        f.accessibilityRunning = true
+
+        assertEquals(RecoveryStatus.SETUP_INCOMPLETE, f.runner.run(RecoveryTrigger.SERVICE_CONNECTED))
+
+        assertTrue(f.shell.commands.isEmpty())
     }
 
     @Test
@@ -638,10 +652,23 @@ class NavigationRecoveryRunnerTest {
         assertTrue(strip > 0)
         assertTrue("the cached entry comes out before it goes back in", strip < reAdd)
         assertTrue("a failed strip counts against the setup", script.substring(strip, reAdd).contains("|| setup_failed=1"))
+        assertTrue("the strip pauses so AccessibilityManagerService observes the removal", script.substring(strip, reAdd).contains("sleep "))
         assertTrue(script.contains("settings put secure accessibility_enabled 0"))
         assertTrue(script.contains("settings put secure accessibility_enabled 1 || setup_failed=1"))
         assertTrue(script.contains("echo \"SETUP_GRANTS=${'$'}((1 - setup_failed))\""))
         assertTrue(script.endsWith("exit ${'$'}setup_failed"))
+    }
+
+    @Test
+    fun `restricted settings grant does not abort the accessibility write when shell appops fails`() {
+        val script = NavigationRecoveryScript.buildSetupPermissions(
+            packageName = "com.h3nc4.hypergesture",
+            restrictedSettingsApply = true,
+            includeBattery = false,
+        )
+
+        val restrictedLine = script.lineSequence().first { it.contains("ACCESS_RESTRICTED_SETTINGS") }
+        assertTrue(restrictedLine.endsWith("|| true"))
     }
 
     @Test
@@ -791,5 +818,28 @@ class NavigationRecoveryRunnerTest {
         assertFalse(shouldHandle("android.intent.action.PACKAGE_REPLACED"))
         assertFalse(shouldHandle("android.intent.action.ACTION_PREFERRED_ACTIVITY_CHANGED"))
         assertFalse(shouldHandle(null))
+    }
+
+    @Test
+    fun `shell runner waits briefly when exitValue lags behind pipe EOF`() {
+        val process = object : Process() {
+            private var checks = 0
+            override fun getOutputStream() = java.io.OutputStream.nullOutputStream()
+            override fun getInputStream() = "SETUP_GRANTS=1\n".byteInputStream()
+            override fun getErrorStream() = java.io.InputStream.nullInputStream()
+            override fun waitFor() = 0
+            override fun exitValue(): Int {
+                checks++
+                if (checks < 3) throw IllegalArgumentException("process hasn't exited")
+                return 0
+            }
+            override fun destroy() = Unit
+        }
+
+        val result = ShizukuShellRunner().runProcess(process, timeoutSeconds = 2L)
+
+        assertFalse(result.timedOut)
+        assertEquals(0, result.exitCode)
+        assertEquals("SETUP_GRANTS=1", result.output)
     }
 }

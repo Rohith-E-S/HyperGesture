@@ -254,34 +254,39 @@ internal class ShizukuShellRunner : ShellRunner {
         } catch (t: Throwable) {
             return CommandResult(exitCode = -1, output = t.message ?: t.javaClass.simpleName)
         }
+        return runProcess(process, timeoutSeconds)
+    }
+
+    internal fun runProcess(process: Process, timeoutSeconds: Long): CommandResult {
         val stdout = BoundedCapture()
         val stderr = BoundedCapture()
         val drainOut = drain(process.inputStream, stdout)
         val drainErr = drain(process.errorStream, stderr)
-        // The pipes reach EOF when the shell exits. Asking Shizuku for the process state
-        // via waitFor() or isAlive() throws IllegalArgumentException("process hasn't exited")
-        // on some versions, so inspect exitValue() safely and report the process as not
-        // having exited rather than fabricating success. Both drains share one deadline:
-        // timeoutSeconds to run, plus a grace slice for the pipes to reach EOF.
+        // The pipes reach EOF when the shell exits, which can land moments before shizuku_server
+        // finishes reaping the child; poll exitValue() briefly up to the deadline instead of
+        // calling waitFor()/isAlive() or failing on a single premature IllegalArgumentException.
         val deadlineNanos = System.nanoTime() +
             TimeUnit.SECONDS.toNanos(timeoutSeconds) +
             TimeUnit.MILLISECONDS.toNanos(DRAIN_JOIN_MS)
-        try {
+        val exit = try {
             awaitDrains(drainOut, drainErr, deadlineNanos)
+            if (drainOut.isAlive || drainErr.isAlive) {
+                runCatching { process.destroyForcibly() }
+                return CommandResult(
+                    exitCode = -1,
+                    output = "Timed out after ${timeoutSeconds}s",
+                    timedOut = true,
+                )
+            }
+            awaitExitValue(process, deadlineNanos)
         } catch (interrupted: InterruptedException) {
             runCatching { process.destroyForcibly() }
             Thread.currentThread().interrupt()
             throw interrupted
         }
-        if (drainOut.isAlive || drainErr.isAlive) {
+        if (exit.isFailure) {
             runCatching { process.destroyForcibly() }
-            return CommandResult(
-                exitCode = -1,
-                output = "Timed out after ${timeoutSeconds}s",
-                timedOut = true,
-            )
         }
-        val exit = runCatching { process.exitValue() }
         val exitCode = exit.getOrDefault(-1)
         val exited = exit.isSuccess
         return CommandResult(
@@ -289,6 +294,16 @@ internal class ShizukuShellRunner : ShellRunner {
             output = (stdout.snapshot() + stderr.snapshot()).trim(),
             timedOut = !exited,
         )
+    }
+
+    private fun awaitExitValue(process: Process, deadlineNanos: Long): Result<Int> {
+        while (true) {
+            val exit = runCatching { process.exitValue() }
+            if (exit.isSuccess) return exit
+            val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime())
+            if (remainingMs <= 0) return exit
+            Thread.sleep(minOf(EXIT_POLL_MS, remainingMs))
+        }
     }
 
     /** Waits for both drains, but never past [deadlineNanos] however they interleave. */
@@ -320,6 +335,7 @@ internal class ShizukuShellRunner : ShellRunner {
     private companion object {
         const val DRAIN_JOIN_MS = 1_000L
         const val DRAIN_CHUNK_CHARS = 1_024
+        const val EXIT_POLL_MS = 15L
 
         @Volatile
         private var method: Method? = null
@@ -448,6 +464,7 @@ internal object NavigationRecoveryScript {
                 ;;
             esac
             settings put secure accessibility_enabled 0
+            (sleep 0.2 2>/dev/null || sleep 1)
             settings put secure enabled_accessibility_services "${'$'}new_curr"$onFailure
             settings put secure accessibility_enabled 1$onFailure
         """.trimIndent()
@@ -490,22 +507,26 @@ internal object NavigationRecoveryScript {
             add("setup_failed=0")
             if (restrictedSettingsApply) {
                 // `cmd appops` only exists on newer builds, hence the plain `appops`
-                // fallback; either one lifts the greyed-out switch.
+                // fallback; either one lifts the greyed-out switch. Non-fatal here so a
+                // ROM that blocks shell appops does not abort when the switch is already allowed;
+                // callers verify the live service binding afterwards.
                 add(
                     "(cmd appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null || " +
-                        "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null) || setup_failed=1",
+                        "appops set $packageName ACCESS_RESTRICTED_SETTINGS allow 2>/dev/null) || true",
                 )
                 add("appops write-settings 2>/dev/null || true")
             }
             if (includeAccessibility) {
                 // Android caches an AppOps rejection in enabled_accessibility_services until the
                 // list itself changes (e2e/device.sh), so an entry that is already there is taken
-                // out before it goes back in.
+                // out and given a moment for AccessibilityManagerService to observe the removal
+                // before it goes back in.
                 add(READ_SERVICES)
                 add("case \":${'$'}curr:\" in")
                 add("  *\":$full:\"*|*\":$short:\"*)")
                 addAll(stripOwnServiceLines(packageName).map { it.prependIndent("    ") })
                 add("    settings put secure enabled_accessibility_services \"${'$'}without_self\" || setup_failed=1")
+                add("    (sleep 0.5 2>/dev/null || sleep 1)")
                 add("    ;;")
                 add("esac")
                 // The re-add re-reads the list, so it appends to whatever the strip just left.
@@ -571,6 +592,7 @@ internal class NavigationRecoveryRunner(
     /** Accessibility running, Autostart confirmed and Battery done, read when a repair is needed. */
     private val setupComplete: suspend () -> Boolean,
     private val serviceEverEnabled: suspend () -> Boolean = { false },
+    private val isAccessibilityRunning: () -> Boolean = { false },
     /** The app's own switch. While it is off the buttons are wanted, not hidden. */
     private val gesturesEnabled: suspend () -> Boolean = { true },
     private val packageName: String,
@@ -697,7 +719,10 @@ internal class NavigationRecoveryRunner(
     /** Caller holds [repairMutex] (it is not reentrant) — the only place the repair runs. */
     private suspend fun ensureSetupLocked(hyperOs: Boolean): RecoveryStatus? {
         if (setupComplete()) return null
-        if (serviceEverEnabled()) {
+        // Never toggle accessibility_enabled 0 -> 1 when the service is already live: missing
+        // Battery/Autostart confirmations leave setupComplete false, and rewriting a live
+        // service can unbind it right after it connected.
+        if (serviceEverEnabled() && !isAccessibilityRunning()) {
             restoreAccessibilityService()
         }
         if (!setupComplete() && buttonsHidden()) {
@@ -899,6 +924,7 @@ internal object NavigationRecoveryRuntime {
             serviceEverEnabled = {
                 runCatching { context.setupState.record.first().serviceEverEnabled }.getOrDefault(false)
             },
+            isAccessibilityRunning = { DiagnosticsCollector.isAccessibilityServiceRunning() },
             gesturesEnabled = { gestureSettings.read().enabled },
             packageName = context.packageName,
             now = System::currentTimeMillis,
