@@ -40,6 +40,7 @@ import com.h3nc4.hypergesture.settings.GestureSettingsRepository
 import com.h3nc4.hypergesture.ui.SHIZUKU_PERMISSION_REQUEST
 import com.h3nc4.hypergesture.ui.isShizukuInstalled
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.lang.ref.WeakReference
 
 // The way back when HyperOS stops the service with the bar hidden, as Control Center still opens.
@@ -116,9 +118,12 @@ class GestureTileService : TileService() {
                 withContext(Dispatchers.Main) {
                     refresh()
                 }
-                if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS) {
+                if (result.outcome == TileToggleOutcome.OPEN_ACCESSIBILITY_SETTINGS &&
+                    !ShizukuBinderActivity.openedSettings
+                ) {
                     openAccessibilitySettings()
                 }
+                ShizukuBinderActivity.openedSettings = false
             } finally {
                 toggleMutex.unlock()
             }
@@ -178,6 +183,31 @@ class GestureTileService : TileService() {
         override fun isServiceSwitchedOn(): Boolean = DiagnosticsCollector.isAccessibilityServiceSwitchedOn(applicationContext)
 
         override suspend fun awaitBinder() {
+            ShizukuBinderActivity.openedSettings = false
+            if (SystemShizukuGateway.availability() == ShizukuAvailability.BinderDown &&
+                isShizukuInstalled(applicationContext)
+            ) {
+                val unlocked = CompletableDeferred<Unit>()
+                val locked = withContext(Dispatchers.Main) { isLocked }
+                withContext(Dispatchers.Main) {
+                    runCatching {
+                        val trampoline = ShizukuBinderActivity.intent(this@GestureTileService)
+                        if (locked) {
+                            unlockAndRun {
+                                open(trampoline)
+                                unlocked.complete(Unit)
+                            }
+                        } else {
+                            open(trampoline)
+                            unlocked.complete(Unit)
+                        }
+                    }.onFailure {
+                        FailureLog.record(applicationContext, "gesture tile", throwable = it)
+                        unlocked.complete(Unit)
+                    }
+                }
+                if (locked) withTimeoutOrNull(UNLOCK_WAIT_MS) { unlocked.await() }
+            }
             SystemShizukuGateway.awaitBinder()
         }
 
@@ -311,6 +341,7 @@ class GestureTileService : TileService() {
         // Settings names it only from API 31, and minSdk 30 falls back to the full list.
         private const val ACCESSIBILITY_DETAILS_SETTINGS =
             "android.settings.ACCESSIBILITY_DETAILS_SETTINGS"
+        private const val UNLOCK_WAIT_MS = 10_000L
     }
 
     private fun recordAdded(added: Boolean) {

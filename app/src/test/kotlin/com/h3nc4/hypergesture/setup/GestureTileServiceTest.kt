@@ -17,8 +17,10 @@
 
 package com.h3nc4.hypergesture.setup
 
+import android.content.Intent
 import android.provider.Settings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,5 +38,15 @@ class GestureTileServiceTest {
         val intent = GestureTileService.accessibilityIntent(RuntimeEnvironment.getApplication())
 
         assertEquals(Settings.ACTION_ACCESSIBILITY_SETTINGS, intent.action)
+    }
+
+    @Test
+    fun `binder trampoline intent launches quietly in its own ephemeral task`() {
+        val intent = ShizukuBinderActivity.intent(RuntimeEnvironment.getApplication())
+
+        assertEquals(ShizukuBinderActivity::class.java.name, intent.component?.className)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NO_ANIMATION != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0)
     }
 }
