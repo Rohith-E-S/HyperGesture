@@ -36,16 +36,13 @@ internal object CircleToSearchLauncher {
     private const val VOICE_INTERACTION_SERVICE = "voiceinteraction"
     private const val DESCRIPTOR = "com.android.internal.app.IVoiceInteractionManagerService"
 
-    // The third method of IVoiceInteractionManagerService.aidl. Reading the stub's
-    // TRANSACTION_ field is usually blocked hidden-API reflection, so the hardcoded
-    // code is only a fallback — and only through API 36, the last version it is proven
-    // on. On newer versions an unresolvable code fails instead of transacting blindly:
-    // [hasExpectedDescriptor] proves the service identity but cannot detect a shifted
-    // AIDL method order inside the right service.
+    // In android-17.0.0_r1, showSessionFromSession is still the third AIDL method.
+    // It takes IBinder, Bundle, int and String and returns boolean. On later SDKs
+    // require the reflected code because the descriptor does not verify method order.
     private const val TRANSACTION_FIELD = "TRANSACTION_showSessionFromSession"
     private const val STUB_CLASS = "com.android.internal.app.IVoiceInteractionManagerService\$Stub"
 
-    internal const val LAST_SDK_WITH_KNOWN_TRANSACTION_CODE = 36
+    internal const val LAST_SDK_WITH_KNOWN_TRANSACTION_CODE = 37
 
     // ActivityManager.INVOCATION_TIME_MS_KEY, as SystemUI's AssistManager sets it.
     private const val INVOCATION_TIME_MS_KEY = "invocation_time_ms"
@@ -64,7 +61,7 @@ internal object CircleToSearchLauncher {
         )
         if (transactionCode == null) {
             val message = "unsupported Android API ${Build.VERSION.SDK_INT}: reflective " +
-                "$TRANSACTION_FIELD unavailable and the hardcoded transaction is only proven " +
+                "$TRANSACTION_FIELD unavailable and the fallback transaction is verified in platform source " +
                 "through API $LAST_SDK_WITH_KNOWN_TRANSACTION_CODE"
             Log.w(TAG, "Circle to Search: $message")
             return "Circle to Search: $message"
