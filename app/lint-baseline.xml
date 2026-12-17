@@ -3,7 +3,7 @@
 
     <issue
         id="AndroidGradlePluginVersion"
-        message="A newer version of Gradle than 9.8.2 is available: 9.9.3"
+        message="A newer version of Gradle than 9.8.2 is available: 9.9.4"
         errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-9.8.2-bin.zip"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -21,6 +21,17 @@
             file="../gradle/libs.versions.toml"
             line="19"
             column="7"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.core:core-ktx than 1.19.1 is available: 1.20.0"
+        errorLine1="coreKtx = &quot;1.19.1&quot;"
+        errorLine2="          ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="21"
+            column="11"/>
     </issue>
 
     <issue
@@ -52,7 +63,7 @@
         errorLine2="       ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="29"
+            line="30"
             column="8"/>
     </issue>
 
@@ -74,7 +85,7 @@
         errorLine2="           ~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="30"
+            line="31"
             column="12"/>
     </issue>
 
