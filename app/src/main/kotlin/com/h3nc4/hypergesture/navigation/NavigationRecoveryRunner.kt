@@ -753,6 +753,21 @@ internal class NavigationRecoveryRunner(
     suspend fun restoreButtons(): Boolean = repairMutex.withLock { restoreButtonsLocked() }
 
     /**
+     * One-shot hide of the 3-button bar via Shizuku without requiring periodic recovery to be
+     * turned on. Respects the same [gesturesEnabled] and [setupComplete] safety guards so a
+     * user cannot be stranded without navigation, and probes first to skip redundant shells.
+     */
+    suspend fun hideButtons(): RecoveryStatus = repairMutex.withLock {
+        val hyperOs = isHyperOs()
+        if (!gesturesEnabled()) return@withLock RecoveryStatus.GESTURES_OFF
+        if (!setupComplete()) return@withLock RecoveryStatus.SETUP_INCOMPLETE
+        val availability = gateway.availability()
+        if (availability != ShizukuAvailability.Available) return@withLock availability.status()
+        if (valuesAreCorrect(hyperOs)) return@withLock RecoveryStatus.VERIFIED
+        repair(force = false, hyperOs = hyperOs)
+    }
+
+    /**
      * Puts the phantom-process monitor and the ceiling behind it back to their platform
      * defaults, undoing the device-wide half of the keep-alive a forced repair applied.
      * Best effort, like [restoreButtons]: false when Shizuku cannot run it. Serialized on

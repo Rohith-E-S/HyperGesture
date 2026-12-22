@@ -68,14 +68,25 @@ internal val EnableRequestOutcomeSaver = Saver<EnableRequestOutcome?, String>(
     save = { outcome ->
         when (outcome) {
             null -> null
+            EnableRequestOutcome.Applied -> "Applied"
             EnableRequestOutcome.Unsupported -> "Unsupported"
-            is EnableRequestOutcome.LaunchedSettings -> "Launched:${outcome.intentAction}"
+            is EnableRequestOutcome.LaunchedSettings ->
+                if (outcome.fallbackFromShizuku) {
+                    "LaunchedFallback:${outcome.intentAction}"
+                } else {
+                    "Launched:${outcome.intentAction}"
+                }
             is EnableRequestOutcome.Failed -> "Failed:${outcome.reason}"
         }
     },
     restore = { saved ->
         when {
+            saved == "Applied" -> EnableRequestOutcome.Applied
             saved == "Unsupported" -> EnableRequestOutcome.Unsupported
+            saved.startsWith("LaunchedFallback:") -> EnableRequestOutcome.LaunchedSettings(
+                intentAction = saved.removePrefix("LaunchedFallback:"),
+                fallbackFromShizuku = true,
+            )
             saved.startsWith("Launched:") -> EnableRequestOutcome.LaunchedSettings(saved.removePrefix("Launched:"))
             saved.startsWith("Failed:") -> EnableRequestOutcome.Failed(saved.removePrefix("Failed:"))
             else -> null
@@ -149,12 +160,22 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
             SetupStep.NAVIGATION_BAR -> StepRow(
                 item = item,
                 title = R.string.step_navigation_bar,
-                pending = R.string.step_navigation_bar_body,
+                pending = if (model.hidingNavigationBar) {
+                    R.string.action_hiding_navigation_bar
+                } else {
+                    R.string.step_navigation_bar_body
+                },
                 done = R.string.step_navigation_bar_done,
                 outcome = navigationOutcome?.let { enableOutcomeMessage(it) },
-                open = R.string.action_open_navigation_settings to {
-                    navigationOutcome = model.integration.requestEnable()
-                    model.refresh()
+                open = when {
+                    model.hidingNavigationBar -> null
+                    model.canHideNavigationBarWithShizuku -> R.string.action_hide_navigation_bar to {
+                        model.hideNavigationBar { navigationOutcome = it }
+                    }
+                    else -> R.string.action_open_navigation_settings to {
+                        navigationOutcome = model.integration.requestEnable()
+                        model.refresh()
+                    }
                 },
             )
         }
@@ -300,7 +321,10 @@ internal fun tileOutcomeMessage(outcome: TileAddOutcome): String = when (outcome
 
 @Composable
 internal fun enableOutcomeMessage(outcome: EnableRequestOutcome): String = when (outcome) {
-    is EnableRequestOutcome.LaunchedSettings -> stringResource(R.string.outcome_launched)
+    EnableRequestOutcome.Applied -> stringResource(R.string.outcome_applied)
+    is EnableRequestOutcome.LaunchedSettings -> stringResource(
+        if (outcome.fallbackFromShizuku) R.string.outcome_launched_fallback else R.string.outcome_launched,
+    )
     EnableRequestOutcome.Unsupported -> stringResource(R.string.outcome_unsupported)
     is EnableRequestOutcome.Failed -> stringResource(R.string.outcome_failed, outcome.reason)
 }

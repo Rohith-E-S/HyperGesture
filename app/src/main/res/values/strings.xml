@@ -186,6 +186,7 @@
     <string name="onboarding_tile_body">1-tap pause before opening banking apps, and a quick way back if gestures stop.</string>
     <string name="onboarding_nav_bar_title">Hide 3-button bar</string>
     <string name="onboarding_nav_bar_body">Reclaim the bottom screen space once your safety tile is ready.</string>
+    <string name="onboarding_nav_bar_body_shizuku">Hides the 3-button bar automatically using Shizuku (falls back to Settings if blocked).</string>
     <string name="onboarding_nav_bar_safety_hint">Add the Control Center tile first so you always have a quick way back.</string>
     <string name="onboarding_recovery_title">Keep 3-button bar hidden</string>
     <string name="onboarding_recovery_body">Automatically restores gesture mode after reboots or launcher changes. Uses Shizuku.</string>
@@ -199,8 +200,13 @@
     <string name="step_navigation_bar_body">Reclaims its screen space. Gestures work either way.</string>
     <string name="step_navigation_bar_done">Hidden</string>
     <string name="status_navigation_unavailable_body">This device offers no way for an app to change the navigation bar. Your gestures work regardless.</string>
+    <string name="action_hide_navigation_bar">Hide bar</string>
+    <string name="action_hiding_navigation_bar">Hiding…</string>
     <string name="action_open_navigation_settings">Open navigation settings</string>
+    <string name="outcome_applied">Navigation bar hidden with Shizuku.</string>
     <string name="outcome_launched">Opened navigation settings. Choose gesture navigation to hide the bar.</string>
+    <string name="outcome_launched_fallback">Shizuku could not hide the bar automatically. Opened navigation settings instead.</string>
+    <string name="outcome_hide_bar_setup_incomplete">Finish Accessibility, Autostart, and Battery setup first so you always have a way back.</string>
     <string name="outcome_unsupported">Not supported on this device. This is a platform restriction, not a HyperGesture problem.</string>
     <string name="outcome_failed">Could not open the screen: %1$s</string>
 

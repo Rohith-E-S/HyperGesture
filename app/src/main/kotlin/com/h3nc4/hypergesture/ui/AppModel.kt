@@ -43,12 +43,14 @@ import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.diagnostics.ServiceStatus
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import com.h3nc4.hypergesture.gesture.withGestureDefaults
+import com.h3nc4.hypergesture.navigation.EnableRequestOutcome
 import com.h3nc4.hypergesture.navigation.NavigationIntegration
 import com.h3nc4.hypergesture.navigation.NavigationMode
 import com.h3nc4.hypergesture.navigation.NavigationModeReader
 import com.h3nc4.hypergesture.navigation.NavigationRecoveryRepository
 import com.h3nc4.hypergesture.navigation.NavigationRecoveryRuntime
 import com.h3nc4.hypergesture.navigation.RecoveryState
+import com.h3nc4.hypergesture.navigation.RecoveryStatus
 import com.h3nc4.hypergesture.navigation.RecoveryTrigger
 import com.h3nc4.hypergesture.navigation.ShizukuAvailability
 import com.h3nc4.hypergesture.navigation.SystemShizukuGateway
@@ -121,6 +123,8 @@ internal class AppModel(
     var shizukuInstalled by mutableStateOf(isShizukuInstalled(context))
         private set
     var shizukuAutoEnabling by mutableStateOf(false)
+        private set
+    var hidingNavigationBar by mutableStateOf(false)
         private set
 
     /** The last auto-enable fell short, so the manual rows take over until a retry succeeds. */
@@ -343,10 +347,54 @@ internal class AppModel(
         }
     }
 
+    /** True when Shizuku is granted and active so hiding the 3-button bar can skip Settings. */
+    val canHideNavigationBarWithShizuku: Boolean
+        get() = shizukuStatus == ShizukuSetupStatus.GRANTED &&
+            !record.shizukuSkipped &&
+            !shizukuPermissionDenied
+
     /** The way back when gestures are off and the buttons never came up. */
     fun openNavigationSettings() {
         integration.requestEnable()
         refresh()
+    }
+
+    /**
+     * Hides the 3-button bar directly through Shizuku when available and safety setup is done.
+     * Falls back to opening the system navigation-mode settings screen if Shizuku is unavailable
+     * or if the shell write fails or is reverted by the vendor watchdog.
+     */
+    fun hideNavigationBar(onOutcome: (EnableRequestOutcome) -> Unit) {
+        if (hidingNavigationBar) return
+        if (!canHideNavigationBarWithShizuku) {
+            onOutcome(integration.requestEnable())
+            refresh()
+            return
+        }
+        hidingNavigationBar = true
+        scope.launch {
+            try {
+                val status = withContext(Dispatchers.IO) { recoveryRunner.hideButtons() }
+                val outcome = when (status) {
+                    RecoveryStatus.VERIFIED -> EnableRequestOutcome.Applied
+                    RecoveryStatus.SETUP_INCOMPLETE -> EnableRequestOutcome.Failed(
+                        context.getString(R.string.outcome_hide_bar_setup_incomplete),
+                    )
+                    RecoveryStatus.GESTURES_OFF -> EnableRequestOutcome.Failed(
+                        context.getString(R.string.recovery_status_gestures_off),
+                    )
+                    else -> when (val launched = integration.requestEnable()) {
+                        is EnableRequestOutcome.LaunchedSettings ->
+                            launched.copy(fallbackFromShizuku = true)
+                        else -> launched
+                    }
+                }
+                onOutcome(outcome)
+            } finally {
+                hidingNavigationBar = false
+                refresh()
+            }
+        }
     }
 
     fun setFlag(flag: SetupFlag, value: Boolean) {

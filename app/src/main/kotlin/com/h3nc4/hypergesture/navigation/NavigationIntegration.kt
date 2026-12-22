@@ -30,11 +30,17 @@ data class NavigationIntegrationStatus(
 )
 
 sealed interface EnableRequestOutcome {
+    /** Applied directly (for example via Shizuku) without opening Settings. */
+    data object Applied : EnableRequestOutcome
+
     /** This device exposes no mechanism a normal APK is permitted to use. */
     data object Unsupported : EnableRequestOutcome
 
     /** Only opened the screen; the user still has to make the selection. */
-    data class LaunchedSettings(val intentAction: String) : EnableRequestOutcome
+    data class LaunchedSettings(
+        val intentAction: String,
+        val fallbackFromShizuku: Boolean = false,
+    ) : EnableRequestOutcome
 
     data class Failed(val reason: String) : EnableRequestOutcome
 }

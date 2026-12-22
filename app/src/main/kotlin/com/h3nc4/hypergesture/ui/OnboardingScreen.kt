@@ -285,8 +285,7 @@ internal fun OnboardingScreen(
                             requestTile(context) { tileOutcome = it }
                         },
                         onOpenNavigationSettings = {
-                            navigationOutcome = model.integration.requestEnable()
-                            model.refresh()
+                            model.hideNavigationBar { navigationOutcome = it }
                         },
                     )
                 }
@@ -1044,21 +1043,27 @@ private fun FinishStep(
 
         if (hyperOs) {
             val needsTileFirst = !tileAdded && !barHidden
+            val useShizuku = model.canHideNavigationBarWithShizuku
             ExtraActionCard(
                 title = stringResource(R.string.onboarding_nav_bar_title),
                 body = stringResource(
-                    if (needsTileFirst) {
-                        R.string.onboarding_nav_bar_safety_hint
-                    } else {
-                        R.string.onboarding_nav_bar_body
+                    when {
+                        needsTileFirst -> R.string.onboarding_nav_bar_safety_hint
+                        useShizuku -> R.string.onboarding_nav_bar_body_shizuku
+                        else -> R.string.onboarding_nav_bar_body
                     },
                 ),
                 outcome = navigationOutcome?.let { enableOutcomeMessage(it) },
                 done = barHidden,
                 actionLabel = stringResource(
-                    if (barHidden) R.string.step_navigation_bar_done else R.string.action_open_navigation_settings,
+                    when {
+                        barHidden -> R.string.step_navigation_bar_done
+                        model.hidingNavigationBar -> R.string.action_hiding_navigation_bar
+                        useShizuku -> R.string.action_hide_navigation_bar
+                        else -> R.string.action_open_navigation_settings
+                    },
                 ),
-                actionEnabled = !barHidden && !needsTileFirst,
+                actionEnabled = !barHidden && !needsTileFirst && !model.hidingNavigationBar,
                 onAction = onOpenNavigationSettings,
             )
 
