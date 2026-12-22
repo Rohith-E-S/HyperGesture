@@ -104,14 +104,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    // Warnings are errors, with existing ones frozen in the baseline: the baseline can
-    // only shrink (regenerate with ./gradlew updateLintBaseline), and any new warning
-    // fails the build.
+    // Warnings are errors. Renovate tracks dependency and toolchain updates (see renovate.json),
+    // so upstream version-check rules are disabled here to avoid breaking unrelated PRs.
     lint {
         abortOnError = true
         warningsAsErrors = true
-        baseline = file("lint-baseline.xml")
         checkDependencies = true
+        disable +=
+            setOf(
+                "AndroidGradlePluginVersion",
+                "GradleDependency",
+                "NewerVersionAvailable",
+            )
     }
 
     testOptions {
