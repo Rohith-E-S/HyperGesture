@@ -153,9 +153,10 @@
     <string name="onboarding_enable_step_restricted_path">App info  ›  ⋮  ›  Allow restricted settings</string>
     <string name="onboarding_enable_step_accessibility_path">Downloaded apps  ›  HyperGesture  ›  On</string>
     <string name="onboarding_shizuku_badge">Automatic setup</string>
-    <string name="onboarding_have_shizuku">Have Shizuku? Use automatic setup</string>
-    <string name="onboarding_shizuku_sheet_title">Optional: Automatic setup with Shizuku</string>
-    <string name="onboarding_shizuku_sheet_body">Shizuku lets HyperGesture enable restricted settings and accessibility in one tap — and also powers automatic 3-button bar recovery on HyperOS and a 1-tap accessibility pause for banking apps. You don\'t need it for manual setup.</string>
+    <string name="onboarding_no_shizuku_warning_title">Most features need Shizuku</string>
+    <string name="onboarding_no_shizuku_warning_body">You can continue manually, but most features might not work without Shizuku — including hiding the 3-button bar, keeping it hidden after reboots, automatic setup, and the 1-tap accessibility pause for banking apps.</string>
+    <string name="onboarding_shizuku_sheet_title">Recommended: Set up with Shizuku</string>
+    <string name="onboarding_shizuku_sheet_body">Most features might not work properly without Shizuku. It enables restricted settings and accessibility in one tap, hides and recovers the 3-button bar on HyperOS, and powers the 1-tap accessibility pause for banking apps.</string>
     <string name="onboarding_shizuku_download">Get Shizuku</string>
     <string name="onboarding_shizuku_close">Got it</string>
 

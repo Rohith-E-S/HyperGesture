@@ -800,26 +800,19 @@ private fun EnableStep(
                     onAction = onOpenAccessibility,
                 )
 
-                // Quiet optional link for users who already have or want Shizuku.
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                ) {
-                    if (model.shizukuInstalled) {
-                        TextButton(onClick = { model.useShizukuSetup() }) {
-                            Text(
-                                text = stringResource(R.string.onboarding_have_shizuku),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    } else {
-                        TextButton(onClick = onShowShizukuInfo) {
-                            Text(
-                                text = stringResource(R.string.onboarding_have_shizuku),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
+                if (!model.shizukuAutoEnableFailed) {
+                    WarningNoticeCard(
+                        title = stringResource(R.string.onboarding_no_shizuku_warning_title),
+                        body = stringResource(R.string.onboarding_no_shizuku_warning_body),
+                        actionLabel = stringResource(
+                            if (model.shizukuInstalled) R.string.action_use_shizuku else R.string.onboarding_shizuku_download,
+                        ),
+                        onAction = if (model.shizukuInstalled) {
+                            { model.useShizukuSetup() }
+                        } else {
+                            onShowShizukuInfo
+                        },
+                    )
                 }
             }
         }
