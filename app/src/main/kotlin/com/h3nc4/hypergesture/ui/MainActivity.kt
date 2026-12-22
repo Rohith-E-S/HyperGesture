@@ -18,19 +18,16 @@
 
 package com.h3nc4.hypergesture.ui
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -57,13 +54,11 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.h3nc4.hypergesture.R
@@ -99,6 +94,7 @@ class MainActivity : ComponentActivity() {
 /** Every screen sits one level under home, so a list of them is the whole back stack. */
 internal enum class Screen(@param:StringRes val title: Int) {
     HOME(R.string.app_name),
+    ONBOARDING(R.string.section_setup),
     SETUP(R.string.section_setup),
     APP_SWITCHING(R.string.section_app_switch),
     CIRCLE_TO_SEARCH(R.string.section_circle_to_search),
@@ -126,15 +122,58 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
         updates.onResume()
         onPauseOrDispose {}
     }
+    var routeInitialized by rememberSaveable { mutableStateOf(false) }
     var stack by rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(listOf(Screen.HOME)) }
+
     LaunchedEffect(homeResetNonce) {
         if (homeResetNonce > 0) {
+            routeInitialized = true
             stack = listOf(Screen.HOME)
             onHomeResetConsumed()
         }
     }
+
+    // Wait for both DataStore and the first device snapshot so returning users never see
+    // a one-frame flash of onboarding on cold launch.
+    LaunchedEffect(model.initialLoadDone, routeInitialized) {
+        if (model.initialLoadDone && !routeInitialized) {
+            stack = if (model.shouldShowOnboardingOnLaunch) {
+                listOf(Screen.ONBOARDING)
+            } else {
+                listOf(Screen.HOME)
+            }
+            routeInitialized = true
+        }
+    }
+
+    if (!routeInitialized) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        )
+        return
+    }
+
     val screen = stack.last()
     val back = { stack = stack.dropLast(1) }
+    val navigate: (Screen) -> Unit = { target ->
+        if (stack.last() != target) stack = stack + target
+    }
+
+    if (screen == Screen.ONBOARDING) {
+        // Test tags become resource ids, so the e2e suites select controls without matching text.
+        Box(modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+            OnboardingScreen(
+                model = model,
+                canExitBack = stack.size > 1,
+                onExitBack = back,
+                onComplete = { stack = listOf(Screen.HOME) },
+            )
+        }
+        return
+    }
+
     BackHandler(enabled = stack.size > 1, onBack = back)
 
     // Test tags become resource ids, so the e2e suites select rows without matching text.
@@ -171,10 +210,10 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 16.dp),
             ) {
-                RequestNotificationPermission(model.record.serviceEverEnabled)
                 when (screen) {
-                    Screen.HOME -> HomeScreen(model, updates) { if (stack.last() != it) stack = stack + it }
-                    Screen.SETUP -> SetupScreen(model)
+                    Screen.HOME -> HomeScreen(model, updates, navigate)
+                    Screen.ONBOARDING -> Unit
+                    Screen.SETUP -> SetupScreen(model) { navigate(Screen.ONBOARDING) }
                     Screen.APP_SWITCHING -> AppSwitchingScreen(model)
                     Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
                     Screen.UPDATES -> UpdatesScreen(updates)
@@ -184,40 +223,5 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
                 }
             }
         }
-    }
-}
-
-/**
- * HyperOS can turn accessibility off across a reboot, and with the navigation bar hidden the
- * notification is the only way back. Android 13+ needs this permission first, so ask once the
- * service has actually run rather than on a first launch that may never reach setup.
- */
-@Composable
-private fun RequestNotificationPermission(serviceEverEnabled: Boolean) {
-    val context = LocalContext.current
-    var asked by rememberSaveable { mutableStateOf(false) }
-    var showRationale by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { asked = true }
-    LaunchedEffect(serviceEverEnabled, asked) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-        if (!serviceEverEnabled || asked) return@LaunchedEffect
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) return@LaunchedEffect
-        val activity = context.findActivity() ?: return@LaunchedEffect
-        // A refusal already answered here is not repeated; the system stops showing it anyway.
-        if (activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-            showRationale = true
-            return@LaunchedEffect
-        }
-        request.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-    if (showRationale) {
-        Text(
-            text = stringResource(R.string.alert_gestures_off_body),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
     }
 }

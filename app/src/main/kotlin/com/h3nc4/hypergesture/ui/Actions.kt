@@ -92,6 +92,17 @@ internal fun openShizuku(context: Context) {
     }
 }
 
+internal fun openShizukuDownload(context: Context) = context.startFirst(
+    Intent(Intent.ACTION_VIEW, SHIZUKU_DOWNLOAD_URL.toUri()),
+)
+
+internal fun hasNotificationPermission(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+    return context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED
+}
+
+private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val MIUI_AUTOSTART_ACTION = "miui.intent.action.OP_AUTO_START"
 
 /** Android 13's one-tap prompt. Every answer, a refusal included, reaches the caller. */

@@ -58,7 +58,9 @@ import com.h3nc4.hypergesture.service.GestureActionPerformer
 import com.h3nc4.hypergesture.service.HyperGestureAccessibilityService
 import com.h3nc4.hypergesture.settings.GestureSettingsRepository
 import com.h3nc4.hypergesture.setup.AccessibilityAlert
+import com.h3nc4.hypergesture.setup.EnableMethod
 import com.h3nc4.hypergesture.setup.GestureTileService
+import com.h3nc4.hypergesture.setup.OnboardingPolicy
 import com.h3nc4.hypergesture.setup.SetupChecklist
 import com.h3nc4.hypergesture.setup.SetupFacts
 import com.h3nc4.hypergesture.setup.SetupFlag
@@ -102,6 +104,10 @@ internal class AppModel(
         private set
     var record by mutableStateOf(SetupRecord())
         private set
+    var recordLoaded by mutableStateOf(false)
+        private set
+    var diagnosticsLoaded by mutableStateOf(false)
+        private set
     var recoveryState by mutableStateOf(RecoveryState())
         private set
     var diagnostics: Diagnostics by mutableStateOf(Diagnostics.empty())
@@ -139,9 +145,26 @@ internal class AppModel(
      */
     private var observeJobs: List<Job> = emptyList()
 
-    private var batteryUnrestricted by mutableStateOf(batteryUnrestricted(context))
+    var batteryUnrestricted by mutableStateOf(batteryUnrestricted(context))
+        private set
+
+    var notificationPermissionGranted by mutableStateOf(hasNotificationPermission(context))
+        private set
 
     val status: ServiceStatus get() = diagnostics.serviceStatus
+
+    val initialLoadDone: Boolean get() = recordLoaded && diagnosticsLoaded
+
+    val shouldShowOnboardingOnLaunch: Boolean
+        get() = OnboardingPolicy.shouldShowOnLaunch(record, status)
+
+    val enableMethod: EnableMethod
+        get() = OnboardingPolicy.enableMethod(
+            shizukuInstalled = shizukuInstalled,
+            shizukuStatus = shizukuStatus,
+            shizukuSkipped = record.shizukuSkipped || shizukuPermissionDenied,
+            shizukuAutoEnableFailed = shizukuAutoEnableFailed,
+        )
 
     val checklist: SetupChecklist
         get() = SetupChecklist.evaluate(
@@ -158,6 +181,7 @@ internal class AppModel(
                 navigationBarChangeable = diagnostics.navigationIntegrationAvailable,
                 navigationBarHidden = diagnostics.navigationMode == NavigationMode.GESTURAL,
                 shizukuStatus = shizukuStatus,
+                shizukuInstalled = shizukuInstalled,
                 // A denied prompt falls back to the manual rows just as an explicit skip does,
                 // but it is never written down: a later grant is honoured.
                 shizukuSkipped = record.shizukuSkipped || shizukuPermissionDenied,
@@ -222,6 +246,7 @@ internal class AppModel(
                     usageAccess = hasUsageAccess(context),
                     assistant = readAssistant(context),
                     batteryUnrestricted = batteryUnrestricted(context),
+                    notificationPermissionGranted = hasNotificationPermission(context),
                 )
             }
             diagnostics = snapshot.diagnostics
@@ -230,6 +255,8 @@ internal class AppModel(
             usageAccess = snapshot.usageAccess
             assistant = snapshot.assistant
             batteryUnrestricted = snapshot.batteryUnrestricted
+            notificationPermissionGranted = snapshot.notificationPermissionGranted
+            diagnosticsLoaded = true
             // Both auto-obtainable grants landing is what proves the auto-enable worked. On
             // HyperOS the battery is a manual step, so only the service has to be live there.
             // Off HyperOS an ungranted battery is a failure still being retried, not a stale one.
@@ -345,6 +372,14 @@ internal class AppModel(
         shizukuPermissionDenied = false
         shizukuAutoEnableFailed = false
         setFlag(SetupFlag.SHIZUKU_SKIPPED, false)
+    }
+
+    fun completeOnboarding() {
+        setFlag(SetupFlag.ONBOARDING_COMPLETED, true)
+    }
+
+    fun onNotificationPermissionResult(granted: Boolean) {
+        notificationPermissionGranted = granted || hasNotificationPermission(context)
     }
 
     /** The prompt's answer decides: a yes starts the grants, a no shows the manual rows at once. */
@@ -509,7 +544,12 @@ internal class AppModel(
         if (observeJobs.any { it.isActive }) return
         observeJobs = listOf(
             scope.launch { settings.configuration.collect { configuration = it } },
-            scope.launch { setupState.record.collect { record = it } },
+            scope.launch {
+                setupState.record.collect {
+                    record = it
+                    recordLoaded = true
+                }
+            },
             scope.launch { navigationRecovery.state.collect { recoveryState = it } },
             // UiAutomation, which uiautomator and screen readers use, unbinds the service for a moment.
             // So a stop shows only once it outlasts that, and a return shows at once.
@@ -548,6 +588,7 @@ private data class RefreshSnapshot(
     val usageAccess: Boolean,
     val assistant: Assistant,
     val batteryUnrestricted: Boolean,
+    val notificationPermissionGranted: Boolean,
 )
 
 /**

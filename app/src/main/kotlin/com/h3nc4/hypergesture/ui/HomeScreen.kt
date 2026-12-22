@@ -17,11 +17,29 @@
 
 package com.h3nc4.hypergesture.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.update.UpdateViewModel
 
@@ -38,7 +56,11 @@ internal fun HomeScreen(model: AppModel, updates: UpdateViewModel, onOpen: (Scre
         onChange = model::setGesturesEnabled,
     )
     StatusBlock(model)
-    SetupGroup(model) { onOpen(Screen.SETUP) }
+    SetupGroup(
+        model = model,
+        onOpenSetup = { onOpen(Screen.SETUP) },
+        onOpenGuide = { onOpen(Screen.ONBOARDING) },
+    )
 
     SectionHeader(stringResource(R.string.section_features))
     SplitSwitchRow(
@@ -86,9 +108,13 @@ internal fun HomeScreen(model: AppModel, updates: UpdateViewModel, onOpen: (Scre
     ) { onOpen(Screen.ABOUT) }
 }
 
-/** The checklist stays on home until gestures can run unattended, then folds into one row. */
+/** Shows a calm progress card while steps remain (avoiding duplicate buttons with StatusBlock). */
 @Composable
-private fun SetupGroup(model: AppModel, onOpenSetup: () -> Unit) {
+private fun SetupGroup(
+    model: AppModel,
+    onOpenSetup: () -> Unit,
+    onOpenGuide: () -> Unit,
+) {
     val checklist = model.checklist
     if (checklist.essentialsDone) {
         val left = checklist.recommendedLeft
@@ -104,13 +130,56 @@ private fun SetupGroup(model: AppModel, onOpenSetup: () -> Unit) {
         )
         return
     }
-    SectionHeader(
-        pluralStringResource(
-            R.plurals.setup_progress,
-            checklist.required.size,
-            checklist.requiredDone,
-            checklist.required.size,
-        ),
-    )
-    SetupRows(checklist.required, model)
+    val total = checklist.required.size.coerceAtLeast(1)
+    val done = checklist.requiredDone
+    val remaining = (total - done).coerceAtLeast(0)
+    val progress = done.toFloat() / total.toFloat()
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .testTag(TestTags.ROW_SETUP)
+            .clickable(onClick = onOpenSetup),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.setup_finish_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.setup_progress_ratio, done, total),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(50)),
+            )
+            Text(
+                text = pluralStringResource(R.plurals.setup_steps_left, remaining, remaining),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = onOpenGuide) {
+                Text(stringResource(R.string.setup_continue))
+            }
+        }
+    }
 }

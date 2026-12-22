@@ -42,4 +42,7 @@ internal object TestTags {
     const val UPDATE_ALLOW_INSTALLS = "update_allow_installs"
     const val ACTION_COPY_REPORT = "action_copy_report"
     const val ACTION_CLEAR_FAILURES = "action_clear_failures"
+    const val ONBOARDING_SKIP = "onboarding_skip"
+    const val ONBOARDING_PRIMARY = "onboarding_primary"
+    const val ONBOARDING_SECONDARY = "onboarding_secondary"
 }

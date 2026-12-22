@@ -32,6 +32,7 @@ data class SetupRecord(
     val batteryConfirmed: Boolean = false,
     val autostartConfirmed: Boolean = false,
     val shizukuSkipped: Boolean = false,
+    val onboardingCompleted: Boolean = false,
 )
 
 enum class SetupFlag(internal val key: Preferences.Key<Boolean>) {
@@ -41,6 +42,7 @@ enum class SetupFlag(internal val key: Preferences.Key<Boolean>) {
     BATTERY_CONFIRMED(booleanPreferencesKey("battery_confirmed")),
     AUTOSTART_CONFIRMED(booleanPreferencesKey("autostart_confirmed")),
     SHIZUKU_SKIPPED(booleanPreferencesKey("shizuku_skipped")),
+    ONBOARDING_COMPLETED(booleanPreferencesKey("onboarding_completed")),
 }
 
 class SetupStateRepository(private val store: DataStore<Preferences>) {
@@ -54,6 +56,7 @@ class SetupStateRepository(private val store: DataStore<Preferences>) {
             batteryConfirmed = flag(SetupFlag.BATTERY_CONFIRMED),
             autostartConfirmed = flag(SetupFlag.AUTOSTART_CONFIRMED),
             shizukuSkipped = flag(SetupFlag.SHIZUKU_SKIPPED),
+            onboardingCompleted = flag(SetupFlag.ONBOARDING_COMPLETED),
         )
     }
 
