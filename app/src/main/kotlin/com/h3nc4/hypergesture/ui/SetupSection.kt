@@ -39,7 +39,7 @@ import com.h3nc4.hypergesture.setup.ShizukuSetupStatus
 import com.h3nc4.hypergesture.setup.StepState
 import com.h3nc4.hypergesture.setup.TileAddOutcome
 
-private val TileAddOutcomeSaver = Saver<TileAddOutcome?, String>(
+internal val TileAddOutcomeSaver = Saver<TileAddOutcome?, String>(
     save = { outcome ->
         when (outcome) {
             null -> null
@@ -64,18 +64,29 @@ private val TileAddOutcomeSaver = Saver<TileAddOutcome?, String>(
     },
 )
 
-private val EnableRequestOutcomeSaver = Saver<EnableRequestOutcome?, String>(
+internal val EnableRequestOutcomeSaver = Saver<EnableRequestOutcome?, String>(
     save = { outcome ->
         when (outcome) {
             null -> null
+            EnableRequestOutcome.Applied -> "Applied"
             EnableRequestOutcome.Unsupported -> "Unsupported"
-            is EnableRequestOutcome.LaunchedSettings -> "Launched:${outcome.intentAction}"
+            is EnableRequestOutcome.LaunchedSettings ->
+                if (outcome.fallbackFromShizuku) {
+                    "LaunchedFallback:${outcome.intentAction}"
+                } else {
+                    "Launched:${outcome.intentAction}"
+                }
             is EnableRequestOutcome.Failed -> "Failed:${outcome.reason}"
         }
     },
     restore = { saved ->
         when {
+            saved == "Applied" -> EnableRequestOutcome.Applied
             saved == "Unsupported" -> EnableRequestOutcome.Unsupported
+            saved.startsWith("LaunchedFallback:") -> EnableRequestOutcome.LaunchedSettings(
+                intentAction = saved.removePrefix("LaunchedFallback:"),
+                fallbackFromShizuku = true,
+            )
             saved.startsWith("Launched:") -> EnableRequestOutcome.LaunchedSettings(saved.removePrefix("Launched:"))
             saved.startsWith("Failed:") -> EnableRequestOutcome.Failed(saved.removePrefix("Failed:"))
             else -> null
@@ -149,12 +160,22 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
             SetupStep.NAVIGATION_BAR -> StepRow(
                 item = item,
                 title = R.string.step_navigation_bar,
-                pending = R.string.step_navigation_bar_body,
+                pending = if (model.hidingNavigationBar) {
+                    R.string.action_hiding_navigation_bar
+                } else {
+                    R.string.step_navigation_bar_body
+                },
                 done = R.string.step_navigation_bar_done,
                 outcome = navigationOutcome?.let { enableOutcomeMessage(it) },
-                open = R.string.action_open_navigation_settings to {
-                    navigationOutcome = model.integration.requestEnable()
-                    model.refresh()
+                open = when {
+                    model.hidingNavigationBar -> null
+                    model.canHideNavigationBarWithShizuku -> R.string.action_hide_navigation_bar to {
+                        model.hideNavigationBar { navigationOutcome = it }
+                    }
+                    else -> R.string.action_open_navigation_settings to {
+                        navigationOutcome = model.integration.requestEnable()
+                        model.refresh()
+                    }
                 },
             )
         }
@@ -180,7 +201,11 @@ private fun ShizukuRow(item: SetupItem, model: AppModel) {
             else -> R.string.step_shizuku_body
         },
         done = if (failed) R.string.step_shizuku_failed else R.string.step_shizuku_done,
-        chip = R.string.chip_check.takeIf { failed },
+        chip = when {
+            failed -> R.string.chip_incomplete
+            skipped -> R.string.chip_manual_mode
+            else -> null
+        },
         chipTone = Tone.ATTENTION.takeIf { failed },
         unavailable = R.string.step_shizuku_skipped,
         // Nothing is offered while a run is in flight, so the row cannot be raced or re-entered.
@@ -285,7 +310,7 @@ private fun StepRow(
 }
 
 @Composable
-private fun tileOutcomeMessage(outcome: TileAddOutcome): String = when (outcome) {
+internal fun tileOutcomeMessage(outcome: TileAddOutcome): String = when (outcome) {
     TileAddOutcome.Added -> stringResource(R.string.tile_add_added)
     TileAddOutcome.AlreadyAdded -> stringResource(R.string.tile_add_already)
     TileAddOutcome.Dismissed -> stringResource(R.string.tile_add_dismissed)
@@ -295,8 +320,11 @@ private fun tileOutcomeMessage(outcome: TileAddOutcome): String = when (outcome)
 }
 
 @Composable
-private fun enableOutcomeMessage(outcome: EnableRequestOutcome): String = when (outcome) {
-    is EnableRequestOutcome.LaunchedSettings -> stringResource(R.string.outcome_launched)
+internal fun enableOutcomeMessage(outcome: EnableRequestOutcome): String = when (outcome) {
+    EnableRequestOutcome.Applied -> stringResource(R.string.outcome_applied)
+    is EnableRequestOutcome.LaunchedSettings -> stringResource(
+        if (outcome.fallbackFromShizuku) R.string.outcome_launched_fallback else R.string.outcome_launched,
+    )
     EnableRequestOutcome.Unsupported -> stringResource(R.string.outcome_unsupported)
     is EnableRequestOutcome.Failed -> stringResource(R.string.outcome_failed, outcome.reason)
 }

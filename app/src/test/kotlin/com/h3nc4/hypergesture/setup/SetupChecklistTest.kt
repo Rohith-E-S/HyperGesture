@@ -26,7 +26,7 @@ import org.junit.Test
 
 class SetupChecklistTest {
 
-    /** HyperOS: its own autostart and power switches come first, then Shizuku, then the rest. */
+    /** HyperOS without Shizuku: manual core steps are visible immediately. */
     private val hyperOsFirstRun = SetupFacts(
         restrictedSettingsApply = true,
         restrictedSettingsConfirmed = false,
@@ -41,7 +41,7 @@ class SetupChecklistTest {
         navigationBarHidden = false,
     )
 
-    /** Standard Android: only the battery needs a hand, so Shizuku leads. */
+    /** Standard Android without Shizuku: manual steps are shown straight away. */
     private val standardFirstRun = hyperOsFirstRun.copy(autostartApplies = false)
 
     private val hyperOsAllSet = hyperOsFirstRun.copy(
@@ -53,6 +53,7 @@ class SetupChecklistTest {
         tileAdded = true,
         navigationBarHidden = true,
         shizukuStatus = ShizukuSetupStatus.GRANTED,
+        shizukuInstalled = true,
     )
 
     private val standardAllSet = hyperOsAllSet.copy(autostartApplies = false)
@@ -62,45 +63,57 @@ class SetupChecklistTest {
     private fun steps(facts: SetupFacts) = SetupChecklist.evaluate(facts).required.map { it.step }
 
     @Test
-    fun `first run on HyperOS asks for autostart and battery before shizuku`() {
+    fun `first run on HyperOS without Shizuku goes straight to manual steps`() {
         val list = SetupChecklist.evaluate(hyperOsFirstRun)
-        assertEquals(listOf(SetupStep.AUTOSTART, SetupStep.BATTERY, SetupStep.SHIZUKU), steps(hyperOsFirstRun))
+        assertEquals(
+            listOf(
+                SetupStep.RESTRICTED_SETTINGS,
+                SetupStep.ACCESSIBILITY,
+                SetupStep.AUTOSTART,
+                SetupStep.BATTERY,
+            ),
+            steps(hyperOsFirstRun),
+        )
+        assertNull(list[SetupStep.SHIZUKU])
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.RESTRICTED_SETTINGS]?.state)
+        assertEquals(StepState.TO_DO, list[SetupStep.ACCESSIBILITY]?.state)
         assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
         assertEquals(StepState.UNVERIFIED, list[SetupStep.BATTERY]?.state)
-        assertEquals(StepState.LOCKED, list[SetupStep.SHIZUKU]?.state)
-        assertEquals(SetupStep.AUTOSTART, list[SetupStep.SHIZUKU]?.waitsOn)
-        assertNull(list[SetupStep.RESTRICTED_SETTINGS])
-        assertNull(list[SetupStep.ACCESSIBILITY])
         assertEquals(0, list.requiredDone)
-        assertEquals(3, list.required.size)
         assertFalse(list.essentialsDone)
     }
 
     @Test
-    fun `shizuku waits on whichever manual first step is left`() {
-        val batteryDone = hyperOsFirstRun.copy(batteryConfirmed = true)
-        assertEquals(SetupStep.AUTOSTART, SetupChecklist.evaluate(batteryDone)[SetupStep.SHIZUKU]?.waitsOn)
-        val autostartDone = hyperOsFirstRun.copy(autostartConfirmed = true)
-        assertEquals(SetupStep.BATTERY, SetupChecklist.evaluate(autostartDone)[SetupStep.SHIZUKU]?.waitsOn)
-    }
-
-    @Test
-    fun `completing autostart and battery unlocks shizuku`() {
-        val facts = hyperOsFirstRun.copy(autostartConfirmed = true, batteryConfirmed = true)
+    fun `first run on HyperOS with Shizuku installed leads with Shizuku without locking it`() {
+        val facts = hyperOsFirstRun.copy(shizukuInstalled = true)
         val list = SetupChecklist.evaluate(facts)
-        assertEquals(StepState.DONE, list[SetupStep.AUTOSTART]?.state)
-        assertEquals(StepState.DONE, list[SetupStep.BATTERY]?.state)
+        assertEquals(listOf(SetupStep.SHIZUKU, SetupStep.AUTOSTART, SetupStep.BATTERY), steps(facts))
         assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
         assertNull(list[SetupStep.SHIZUKU]?.waitsOn)
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
+        assertEquals(StepState.UNVERIFIED, list[SetupStep.BATTERY]?.state)
         assertNull(list[SetupStep.RESTRICTED_SETTINGS])
         assertNull(list[SetupStep.ACCESSIBILITY])
         assertFalse(list.essentialsDone)
     }
 
     @Test
-    fun `first run off HyperOS offers shizuku straight away`() {
+    fun `first run off HyperOS without Shizuku shows manual steps immediately`() {
         val list = SetupChecklist.evaluate(standardFirstRun)
-        assertEquals(listOf(SetupStep.SHIZUKU), steps(standardFirstRun))
+        assertEquals(
+            listOf(SetupStep.RESTRICTED_SETTINGS, SetupStep.ACCESSIBILITY, SetupStep.BATTERY),
+            steps(standardFirstRun),
+        )
+        assertNull(list[SetupStep.SHIZUKU])
+        assertNull(list[SetupStep.AUTOSTART])
+        assertFalse(list.essentialsDone)
+    }
+
+    @Test
+    fun `first run off HyperOS with Shizuku installed offers Shizuku straight away`() {
+        val facts = standardFirstRun.copy(shizukuInstalled = true)
+        val list = SetupChecklist.evaluate(facts)
+        assertEquals(listOf(SetupStep.SHIZUKU), steps(facts))
         assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
         assertNull(list[SetupStep.AUTOSTART])
         assertNull(list[SetupStep.BATTERY])
@@ -115,11 +128,11 @@ class SetupChecklistTest {
         val list = SetupChecklist.evaluate(facts)
         assertEquals(
             listOf(
-                SetupStep.AUTOSTART,
-                SetupStep.BATTERY,
                 SetupStep.SHIZUKU,
                 SetupStep.RESTRICTED_SETTINGS,
                 SetupStep.ACCESSIBILITY,
+                SetupStep.AUTOSTART,
+                SetupStep.BATTERY,
             ),
             steps(facts),
         )
@@ -144,48 +157,33 @@ class SetupChecklistTest {
     }
 
     @Test
-    fun `skipping shizuku reveals the manual steps and only recommends it back`() {
-        val facts = standardFirstRun.copy(shizukuSkipped = true)
+    fun `skipping installed shizuku reveals manual steps and offers it in recommended`() {
+        val facts = standardFirstRun.copy(shizukuInstalled = true, shizukuSkipped = true)
         val list = SetupChecklist.evaluate(facts)
         assertEquals(
             listOf(SetupStep.RESTRICTED_SETTINGS, SetupStep.ACCESSIBILITY, SetupStep.BATTERY),
             steps(facts),
         )
-        assertEquals(StepState.UNVERIFIED, list[SetupStep.RESTRICTED_SETTINGS]?.state)
-        assertEquals(StepState.TO_DO, list[SetupStep.ACCESSIBILITY]?.state)
-        assertEquals(StepState.UNVERIFIED, list[SetupStep.BATTERY]?.state)
         assertEquals(SetupItem(SetupStep.SHIZUKU, SetupGroup.RECOMMENDED, StepState.UNAVAILABLE), list[SetupStep.SHIZUKU])
         assertFalse(list.essentialsDone)
-        // The tile and the bar are the only things still counted as recommended.
         assertEquals(2, list.recommendedLeft)
     }
 
     @Test
-    fun `skipping shizuku on HyperOS keeps the manual switches first`() {
-        val facts = hyperOsFirstRun.copy(shizukuSkipped = true)
+    fun `skipping absent shizuku does not clutter recommended`() {
+        val facts = standardFirstRun.copy(shizukuInstalled = false, shizukuSkipped = true)
         val list = SetupChecklist.evaluate(facts)
-        assertEquals(
-            listOf(
-                SetupStep.AUTOSTART,
-                SetupStep.BATTERY,
-                SetupStep.RESTRICTED_SETTINGS,
-                SetupStep.ACCESSIBILITY,
-            ),
-            steps(facts),
-        )
-        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
-        assertEquals(StepState.UNVERIFIED, list[SetupStep.BATTERY]?.state)
-        assertEquals(StepState.UNAVAILABLE, list[SetupStep.SHIZUKU]?.state)
-        assertEquals(SetupGroup.RECOMMENDED, list[SetupStep.SHIZUKU]?.group)
+        assertNull(list[SetupStep.SHIZUKU])
         assertEquals(2, list.recommendedLeft)
-        assertFalse(list.essentialsDone)
     }
 
     @Test
-    fun `skipping shizuku stays recommended even when the permission was granted`() {
-        // A grant that arrived before the skip must not turn the skipped step into a dead end in
-        // the required list; the manual rows stay, and Shizuku is only offered back.
-        val facts = standardFirstRun.copy(shizukuSkipped = true, shizukuStatus = ShizukuSetupStatus.GRANTED)
+    fun `skipping shizuku stays recommended even when permission was granted`() {
+        val facts = standardFirstRun.copy(
+            shizukuInstalled = true,
+            shizukuSkipped = true,
+            shizukuStatus = ShizukuSetupStatus.GRANTED,
+        )
         val list = SetupChecklist.evaluate(facts)
         assertEquals(SetupItem(SetupStep.SHIZUKU, SetupGroup.RECOMMENDED, StepState.UNAVAILABLE), list[SetupStep.SHIZUKU])
         assertEquals(
@@ -209,13 +207,13 @@ class SetupChecklistTest {
         val list = SetupChecklist.evaluate(facts)
         assertTrue(list.essentialsDone)
         assertEquals(0, list.recommendedLeft)
-        // Everything the fallback granted leaves nothing to recommend Shizuku for.
         assertNull(list[SetupStep.SHIZUKU])
     }
 
     @Test
     fun `a failed auto enable falls back to the manual steps`() {
         val facts = standardFirstRun.copy(
+            shizukuInstalled = true,
             shizukuStatus = ShizukuSetupStatus.GRANTED,
             shizukuAutoEnableFailed = true,
         )
@@ -230,6 +228,7 @@ class SetupChecklistTest {
     @Test
     fun `a failed auto enable falls back on HyperOS too`() {
         val facts = hyperOsFirstRun.copy(
+            shizukuInstalled = true,
             shizukuStatus = ShizukuSetupStatus.GRANTED,
             shizukuAutoEnableFailed = true,
         )
@@ -240,20 +239,7 @@ class SetupChecklistTest {
     }
 
     @Test
-    fun `a granted shizuku stays to do while the manual steps are still left`() {
-        // A permission granted before the app was opened is not a running service: the row stands
-        // for the auto-enable, which has to run without waiting for the HyperOS confirmations.
-        val facts = hyperOsFirstRun.copy(shizukuStatus = ShizukuSetupStatus.GRANTED)
-        val list = SetupChecklist.evaluate(facts)
-        assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
-        assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
-        assertFalse(list.essentialsDone)
-    }
-
-    @Test
     fun `a pre-granted shizuku on HyperOS with Autostart unconfirmed still has the service to enable`() {
-        // The reported bug: Shizuku and the battery were already granted, but Autostart was not
-        // confirmed yet, so the row said "Permission granted" with the service still off.
         val facts = hyperOsFirstRun.copy(
             shizukuStatus = ShizukuSetupStatus.GRANTED,
             batteryUnrestricted = true,
@@ -261,6 +247,7 @@ class SetupChecklistTest {
         )
         val list = SetupChecklist.evaluate(facts)
         assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
+        assertNull(list[SetupStep.SHIZUKU]?.waitsOn)
         assertEquals(StepState.DONE, list[SetupStep.BATTERY]?.state)
         assertEquals(StepState.UNVERIFIED, list[SetupStep.AUTOSTART]?.state)
         assertFalse(list.essentialsDone)
@@ -288,7 +275,6 @@ class SetupChecklistTest {
         val facts = standardFirstRun.copy(shizukuStatus = ShizukuSetupStatus.GRANTED)
         val list = SetupChecklist.evaluate(facts)
         assertEquals(StepState.TO_DO, list[SetupStep.SHIZUKU]?.state)
-        // Nothing is left to do by hand, so the auto enable alone decides when setup is done.
         assertEquals(listOf(SetupStep.SHIZUKU), steps(facts))
         assertFalse(list.essentialsDone)
     }
@@ -320,9 +306,10 @@ class SetupChecklistTest {
 
     @Test
     fun `restricted settings are left out where they do not exist`() {
-        val list = SetupChecklist.evaluate(standardFirstRun.copy(restrictedSettingsApply = false, shizukuSkipped = true))
+        val facts = standardFirstRun.copy(restrictedSettingsApply = false, shizukuSkipped = true)
+        val list = SetupChecklist.evaluate(facts)
         assertNull(list[SetupStep.RESTRICTED_SETTINGS])
-        assertEquals(listOf(SetupStep.ACCESSIBILITY, SetupStep.BATTERY), steps(standardFirstRun.copy(restrictedSettingsApply = false, shizukuSkipped = true)))
+        assertEquals(listOf(SetupStep.ACCESSIBILITY, SetupStep.BATTERY), steps(facts))
     }
 
     @Test

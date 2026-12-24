@@ -842,4 +842,64 @@ class NavigationRecoveryRunnerTest {
         assertEquals(0, result.exitCode)
         assertEquals("SETUP_GRANTS=1", result.output)
     }
+
+    @Test
+    fun `hideButtons writes navigation settings via Shizuku and verifies them even with recovery off`() = runBlocking {
+        val f = Fixture(this)
+        f.store.enabled = false
+        f.hyperOs = true
+        f.values(correct = false)
+        f.shell.onExec = { f.values(correct = true) }
+
+        val status = f.runner.hideButtons()
+
+        assertEquals(RecoveryStatus.VERIFIED, status)
+        assertEquals(1, f.shell.commands.size)
+        assertTrue(f.shell.commands.single().contains("force_fsg_nav_bar 1"))
+        assertTrue(f.shell.commands.single().contains("navigation_mode 2"))
+        assertTrue(f.shell.commands.single().contains("use_gesture_version_three 1"))
+    }
+
+    @Test
+    fun `hideButtons skips shell when navigation settings are already hidden`() = runBlocking {
+        val f = Fixture(this)
+        f.values(correct = true)
+
+        assertEquals(RecoveryStatus.VERIFIED, f.runner.hideButtons())
+        assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `hideButtons refuses when gestures are off or setup is incomplete`() = runBlocking {
+        val f = Fixture(this)
+        f.values(correct = false)
+
+        f.gesturesOn = false
+        assertEquals(RecoveryStatus.GESTURES_OFF, f.runner.hideButtons())
+        assertTrue(f.shell.commands.isEmpty())
+
+        f.gesturesOn = true
+        f.setupComplete = false
+        assertEquals(RecoveryStatus.SETUP_INCOMPLETE, f.runner.hideButtons())
+        assertTrue(f.shell.commands.isEmpty())
+    }
+
+    @Test
+    fun `hideButtons reports Shizuku availability and command failures`() = runBlocking {
+        val f = Fixture(this)
+        f.values(correct = false)
+
+        f.gateway.availability = ShizukuAvailability.BinderDown
+        assertEquals(RecoveryStatus.SHIZUKU_UNAVAILABLE, f.runner.hideButtons())
+        assertTrue(f.shell.commands.isEmpty())
+
+        f.gateway.availability = ShizukuAvailability.PermissionDenied
+        assertEquals(RecoveryStatus.PERMISSION_DENIED, f.runner.hideButtons())
+        assertTrue(f.shell.commands.isEmpty())
+
+        f.gateway.availability = ShizukuAvailability.Available
+        f.shell.result = CommandResult(exitCode = 1, output = "denied")
+        assertEquals(RecoveryStatus.COMMAND_FAILED, f.runner.hideButtons())
+        assertEquals(1, f.shell.commands.size)
+    }
 }

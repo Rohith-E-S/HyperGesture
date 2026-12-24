@@ -43,6 +43,7 @@ class SetupStateRepositoryTest {
             SetupFlag.BATTERY_CONFIRMED to SetupRecord::batteryConfirmed,
             SetupFlag.AUTOSTART_CONFIRMED to SetupRecord::autostartConfirmed,
             SetupFlag.SHIZUKU_SKIPPED to SetupRecord::shizukuSkipped,
+            SetupFlag.ONBOARDING_COMPLETED to SetupRecord::onboardingCompleted,
         )
         assertEquals(SetupFlag.entries.toSet(), expected.keys)
         for ((flag, field) in expected) {

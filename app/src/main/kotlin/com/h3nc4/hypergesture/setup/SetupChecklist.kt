@@ -54,6 +54,7 @@ data class SetupFacts(
     val navigationBarChangeable: Boolean,
     val navigationBarHidden: Boolean,
     val shizukuStatus: ShizukuSetupStatus = ShizukuSetupStatus.UNAVAILABLE,
+    val shizukuInstalled: Boolean = false,
     val shizukuSkipped: Boolean = false,
     val shizukuAutoEnableFailed: Boolean = false,
 )
@@ -84,12 +85,12 @@ data class SetupChecklist(val items: List<SetupItem>) {
     companion object {
 
         /**
-         * Shizuku is offered first everywhere, because the grants it can make are the ones the app
-         * cannot ask for itself. A permission is not the step, though: on HyperOS the user sets
-         * Autostart and Battery by hand and cannot read them back, so the row stands for the
-         * auto-enable instead and stays to do until that has run, whatever the manual steps say.
-         * Skipping Shizuku falls back to the manual steps, and everything it could have enabled
-         * becomes visible.
+         * Keeps the checklist honest and aligned with [ShizukuSetupPolicy]:
+         * - Shizuku is never locked behind HyperOS Autostart or Battery confirmations.
+         * - Shizuku is only promoted as a required step when it is actually installed or running
+         *   and has not been skipped; users without Shizuku go straight to the manual steps.
+         * - Accessibility and Restricted Settings stay visible whenever manual setup is active,
+         *   so nothing silently appears or vanishes behind an unrelated tap.
          */
         fun evaluate(facts: SetupFacts): SetupChecklist {
             val accessibility = when (facts.service) {
@@ -102,55 +103,41 @@ data class SetupChecklist(val items: List<SetupItem>) {
                 facts.serviceEverEnabled ||
                 facts.service != ServiceStatus.OFF
             val batteryDone = facts.batteryUnrestricted || facts.batteryConfirmed
-            val autostartDone = !facts.autostartApplies || facts.autostartConfirmed
-            // HyperOS keeps its own power and autostart switches; nothing but the user sets them.
-            val manualFirstDone = if (facts.autostartApplies) facts.autostartConfirmed && batteryDone else true
             val autoObtainableAllDone = restrictedDone && accessibilityDone && (facts.autostartApplies || batteryDone)
-            val showAutoObtainable = facts.shizukuSkipped || facts.shizukuAutoEnableFailed || autoObtainableAllDone
-            // The permission alone is not the step: it stands for the auto-enable, so it stays to
-            // do until that has nothing left or has failed. A failed run hands the rest back to
-            // the manual rows below, which is why it reads done there. The HyperOS manual steps
-            // gate nothing here: a permission granted before the app opened still has to be
-            // turned into a running service, and waiting for a confirmation it cannot make would
-            // leave the user staring at a "done" row and a dead service.
+            val shizukuPresent = facts.shizukuInstalled || facts.shizukuStatus != ShizukuSetupStatus.UNAVAILABLE
+            val shizukuLeading = shizukuPresent && !facts.shizukuSkipped && !facts.shizukuAutoEnableFailed && !autoObtainableAllDone
+            val showManualCore = !shizukuLeading
             val shizuku = when {
-                // A skip wins over a granted permission: the user asked for the manual rows, so
-                // Shizuku is only offered back while anything auto-obtainable is still left.
-                facts.shizukuSkipped && !autoObtainableAllDone ->
+                autoObtainableAllDone ->
+                    SetupItem(SetupStep.SHIZUKU, SetupGroup.REQUIRED, StepState.DONE)
+                        .takeIf { facts.shizukuStatus == ShizukuSetupStatus.GRANTED && !facts.shizukuSkipped }
+                facts.shizukuSkipped ->
                     SetupItem(SetupStep.SHIZUKU, SetupGroup.RECOMMENDED, StepState.UNAVAILABLE)
-                facts.shizukuStatus == ShizukuSetupStatus.GRANTED -> required(
-                    SetupStep.SHIZUKU,
-                    if (autoObtainableAllDone || facts.shizukuAutoEnableFailed) {
-                        StepState.DONE
-                    } else {
-                        StepState.TO_DO
-                    },
-                )
-                autoObtainableAllDone -> null
-                manualFirstDone -> required(SetupStep.SHIZUKU, StepState.TO_DO)
-                else -> SetupItem(
-                    SetupStep.SHIZUKU,
-                    SetupGroup.REQUIRED,
-                    StepState.LOCKED,
-                    if (autostartDone) SetupStep.BATTERY else SetupStep.AUTOSTART,
-                )
+                        .takeIf { shizukuPresent }
+                facts.shizukuStatus == ShizukuSetupStatus.GRANTED ->
+                    required(
+                        SetupStep.SHIZUKU,
+                        if (facts.shizukuAutoEnableFailed) StepState.DONE else StepState.TO_DO,
+                    )
+                facts.shizukuInstalled ->
+                    required(SetupStep.SHIZUKU, StepState.TO_DO)
+                else -> null
             }
             val items = buildList {
-                if (facts.autostartApplies) {
-                    add(required(SetupStep.AUTOSTART, if (facts.autostartConfirmed) StepState.DONE else StepState.UNVERIFIED))
-                    add(required(SetupStep.BATTERY, if (batteryDone) StepState.DONE else StepState.UNVERIFIED))
-                }
-                shizuku?.let { add(it) }
-                if (showAutoObtainable) {
+                shizuku?.takeIf { it.group == SetupGroup.REQUIRED }?.let { add(it) }
+                if (showManualCore) {
                     if (facts.restrictedSettingsApply) {
-                        // The switch only turns on once restricted settings are allowed.
                         add(required(SetupStep.RESTRICTED_SETTINGS, if (restrictedDone) StepState.DONE else StepState.UNVERIFIED))
                     }
                     add(required(SetupStep.ACCESSIBILITY, accessibility))
-                    if (!facts.autostartApplies) {
-                        add(required(SetupStep.BATTERY, if (batteryDone) StepState.DONE else StepState.UNVERIFIED))
-                    }
                 }
+                if (facts.autostartApplies) {
+                    add(required(SetupStep.AUTOSTART, if (facts.autostartConfirmed) StepState.DONE else StepState.UNVERIFIED))
+                }
+                if (facts.autostartApplies || showManualCore) {
+                    add(required(SetupStep.BATTERY, if (batteryDone) StepState.DONE else StepState.UNVERIFIED))
+                }
+                shizuku?.takeIf { it.group == SetupGroup.RECOMMENDED }?.let { add(it) }
                 add(
                     SetupItem(
                         SetupStep.TILE,

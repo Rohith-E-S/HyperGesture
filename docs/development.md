@@ -51,8 +51,7 @@ Gradle is the only task runner for the app.
 ./gradlew assembleDebug   # build
 ./gradlew test            # unit tests (plain JVM, no device or Robolectric)
 ./gradlew spotlessCheck   # ktlint over Kotlin sources and Gradle scripts
-./gradlew lint            # Android lint (warningsAsErrors; baseline in app/lint-baseline.xml)
-./gradlew updateLintBaseline # regenerate that baseline after fixing warnings for good
+./gradlew lint            # Android lint (warningsAsErrors; version checks handled by Renovate)
 ./gradlew jacocoTestReport
 shellcheck -o all scripts/*.sh scripts/hooks/*
 ./e2e/run.sh              # gesture tests against a headless emulator

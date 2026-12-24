@@ -30,7 +30,7 @@ import android.util.Log
  *
  * Succeeding only hides the navigation bar; it did **not** restore native HyperOS
  * gestures on the owner's device, so HyperGesture's own recognizer still does the real
- * work. See docs/hyperos-navigation.md.
+ * work.
  */
 class HyperOSNavigationIntegration(private val context: Context) : NavigationIntegration {
 
