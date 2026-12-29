@@ -21,10 +21,13 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -97,8 +100,10 @@ class UiScreensTest {
         rule.setContent {
             HyperGestureTheme {
                 val snackbar = remember { SnackbarHostState() }
-                Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { _ ->
-                    UpdatesScreen(updates = updates, snackbar = snackbar)
+                Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
+                    Box(Modifier.padding(padding)) {
+                        UpdatesScreen(updates = updates, snackbar = snackbar)
+                    }
                 }
             }
         }
