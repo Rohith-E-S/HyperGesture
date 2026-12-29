@@ -24,38 +24,45 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -78,12 +85,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.diagnostics.ServiceStatus
 import com.h3nc4.hypergesture.navigation.EnableRequestOutcome
@@ -96,10 +108,9 @@ import com.h3nc4.hypergesture.setup.SetupFlag
 import com.h3nc4.hypergesture.setup.ShizukuSetupStatus
 import com.h3nc4.hypergesture.setup.TileAddOutcome
 import com.h3nc4.hypergesture.ui.theme.onSuccessContainer
-import com.h3nc4.hypergesture.ui.theme.onWarningContainer
 import com.h3nc4.hypergesture.ui.theme.success
 import com.h3nc4.hypergesture.ui.theme.successContainer
-import com.h3nc4.hypergesture.ui.theme.warningContainer
+import com.h3nc4.hypergesture.ui.theme.warning
 import kotlinx.coroutines.delay
 
 @Composable
@@ -153,20 +164,19 @@ internal fun OnboardingScreen(
         }
     }
 
-    // Step backward cleanly within the walkthrough before leaving.
     BackHandler(enabled = stepIndex > 0 || canExitBack) {
         handleBack()
     }
 
-    // Record when the service isn't working yet so re-running the guide with gestures already
-    // live does not immediately skip past the Enable step.
+    // Track when the service isn't live yet so re-running the guide with gestures active
+    // doesn't immediately skip past the Enable step.
     LaunchedEffect(currentStep, model.status) {
         if (currentStep == OnboardingStep.ENABLE && model.status != ServiceStatus.WORKING) {
             sawServiceNotWorking = true
         }
     }
 
-    // Once Accessibility transitions to running, celebrate briefly and glide to Keep Running.
+    // Once Accessibility becomes live, briefly confirm and advance to Keep Running.
     LaunchedEffect(currentStep, model.status, sawServiceNotWorking, autoAdvancedFromEnable) {
         if (sawServiceNotWorking &&
             OnboardingPolicy.shouldAutoAdvanceFromEnable(currentStep, model.status, autoAdvancedFromEnable)
@@ -208,6 +218,7 @@ internal fun OnboardingScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         OnboardingTopBar(
             stepIndex = stepIndex,
@@ -216,80 +227,87 @@ internal fun OnboardingScreen(
             showSkip = currentStep != OnboardingStep.FINISH,
             onBack = ::handleBack,
             onSkip = ::finishFlow,
+            modifier = Modifier.widthIn(max = CONTENT_MAX_WIDTH),
         )
 
         AnimatedContent(
             targetState = currentStep,
             transitionSpec = {
                 val forward = targetState.ordinal >= initialState.ordinal
-                val slideIn = slideInHorizontally(tween(TRANSITION_MS)) { width ->
-                    if (forward) width / 4 else -width / 4
+                val slideIn = slideInHorizontally(tween(TRANSITION_MS, easing = FastOutSlowInEasing)) { width ->
+                    if (forward) width / 5 else -width / 5
                 } + fadeIn(tween(TRANSITION_MS))
-                val slideOut = slideOutHorizontally(tween(TRANSITION_MS)) { width ->
-                    if (forward) -width / 4 else width / 4
-                } + fadeOut(tween(TRANSITION_MS))
+                val slideOut = slideOutHorizontally(tween(TRANSITION_MS, easing = FastOutSlowInEasing)) { width ->
+                    if (forward) -width / 5 else width / 5
+                } + fadeOut(tween(TRANSITION_MS / 2))
                 slideIn togetherWith slideOut
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             label = "onboarding_step",
         ) { step ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                when (step) {
-                    OnboardingStep.WELCOME -> WelcomeStep(hyperOs = hyperOs)
-                    OnboardingStep.ENABLE -> EnableStep(
-                        model = model,
-                        enableMethod = enableMethod,
-                        restrictedApplies = restrictedApplies,
-                        restrictedDone = restrictedDone,
-                        openedAppInfo = openedAppInfo,
-                        autoAdvancing = sawServiceNotWorking && autoAdvancedFromEnable,
-                        onOpenAppInfo = {
-                            openedAppInfo = true
-                            openAppInfo(context)
-                        },
-                        onOpenAccessibility = { openAccessibility(context) },
-                        onShowShizukuInfo = { showShizukuDialog = true },
-                        onRetryShizuku = { model.applyShizukuSetup(forceRetry = true) },
-                    )
-                    OnboardingStep.KEEP_RUNNING -> KeepRunningStep(
-                        model = model,
-                        hyperOs = hyperOs,
-                        batteryDone = batteryDone,
-                        visitedAutostart = visitedAutostart,
-                        visitedBattery = visitedBattery,
-                        onOpenAutostart = {
-                            visitedAutostart = true
-                            openAutostart(context)
-                        },
-                        onOpenBattery = {
-                            visitedBattery = true
-                            openAppInfo(context)
-                        },
-                        onRequestNotifications = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        },
-                    )
-                    OnboardingStep.FINISH -> FinishStep(
-                        model = model,
-                        hyperOs = hyperOs,
-                        tileOutcome = tileOutcome,
-                        navigationOutcome = navigationOutcome,
-                        onAddTile = {
-                            requestTile(context) { tileOutcome = it }
-                        },
-                        onOpenNavigationSettings = {
-                            model.hideNavigationBar { navigationOutcome = it }
-                        },
-                    )
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = CONTENT_MAX_WIDTH)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    when (step) {
+                        OnboardingStep.WELCOME -> WelcomeStep(hyperOs = hyperOs)
+                        OnboardingStep.ENABLE -> EnableStep(
+                            model = model,
+                            enableMethod = enableMethod,
+                            restrictedApplies = restrictedApplies,
+                            restrictedDone = restrictedDone,
+                            openedAppInfo = openedAppInfo,
+                            autoAdvancing = sawServiceNotWorking && autoAdvancedFromEnable,
+                            onOpenAppInfo = {
+                                openedAppInfo = true
+                                openAppInfo(context)
+                            },
+                            onOpenAccessibility = { openAccessibility(context) },
+                            onShowShizukuInfo = { showShizukuDialog = true },
+                            onRetryShizuku = { model.applyShizukuSetup(forceRetry = true) },
+                        )
+                        OnboardingStep.KEEP_RUNNING -> KeepRunningStep(
+                            model = model,
+                            hyperOs = hyperOs,
+                            batteryDone = batteryDone,
+                            visitedAutostart = visitedAutostart,
+                            visitedBattery = visitedBattery,
+                            onOpenAutostart = {
+                                visitedAutostart = true
+                                openAutostart(context)
+                            },
+                            onOpenBattery = {
+                                visitedBattery = true
+                                openAppInfo(context)
+                            },
+                            onRequestNotifications = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            },
+                        )
+                        OnboardingStep.FINISH -> FinishStep(
+                            model = model,
+                            hyperOs = hyperOs,
+                            tileOutcome = tileOutcome,
+                            navigationOutcome = navigationOutcome,
+                            onAddTile = {
+                                requestTile(context) { tileOutcome = it }
+                            },
+                            onOpenNavigationSettings = {
+                                model.hideNavigationBar { navigationOutcome = it }
+                            },
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(24.dp))
                 }
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
 
@@ -421,35 +439,38 @@ private fun OnboardingTopBar(
     showSkip: Boolean,
     onBack: () -> Unit,
     onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val progressLabel = stringResource(R.string.onboarding_step_label, stepIndex + 1, totalSteps)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.width(64.dp), contentAlignment = Alignment.CenterStart) {
-            if (showBack) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag(TestTags.NAV_BACK)) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.action_navigate_up),
-                    )
-                }
+        if (showBack) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag(TestTags.NAV_BACK)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.action_navigate_up),
+                )
             }
+        } else {
+            Spacer(modifier = Modifier.width(12.dp))
         }
 
-        // Segmented step progress bar
         Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+                .semantics { contentDescription = progressLabel },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             repeat(totalSteps) { index ->
-                val active = index <= stepIndex
                 val color by animateColorAsState(
-                    targetValue = if (active) {
+                    targetValue = if (index <= stepIndex) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.surfaceVariant
@@ -459,28 +480,28 @@ private fun OnboardingTopBar(
                 )
                 Box(
                     modifier = Modifier
-                        .height(4.dp)
-                        .width(if (index == stepIndex) 28.dp else 14.dp)
+                        .weight(1f)
+                        .height(3.dp)
                         .clip(CircleShape)
                         .background(color),
                 )
             }
         }
 
-        Box(modifier = Modifier.width(64.dp), contentAlignment = Alignment.CenterEnd) {
-            if (showSkip) {
-                TextButton(
-                    onClick = onSkip,
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    modifier = Modifier.testTag(TestTags.ONBOARDING_SKIP),
-                ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_skip),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        if (showSkip) {
+            TextButton(
+                onClick = onSkip,
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                modifier = Modifier.testTag(TestTags.ONBOARDING_SKIP),
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_skip),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+        } else {
+            Spacer(modifier = Modifier.width(12.dp))
         }
     }
 }
@@ -502,22 +523,24 @@ private fun OnboardingBottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(
                 modifier = Modifier
+                    .widthIn(max = CONTENT_MAX_WIDTH)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Button(
                     onClick = onPrimary,
                     enabled = primaryEnabled,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .heightIn(min = 50.dp)
                         .testTag(TestTags.ONBOARDING_PRIMARY),
                 ) {
                     if (primaryLoading) {
@@ -537,7 +560,9 @@ private fun OnboardingBottomBar(
                 if (secondaryLabel != null && onSecondary != null) {
                     TextButton(
                         onClick = onSecondary,
-                        modifier = Modifier.testTag(TestTags.ONBOARDING_SECONDARY),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag(TestTags.ONBOARDING_SECONDARY),
                     ) {
                         Text(
                             text = secondaryLabel,
@@ -550,90 +575,54 @@ private fun OnboardingBottomBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WelcomeStep(hyperOs: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        GesturePhoneHero()
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = stringResource(
-                if (hyperOs) {
-                    R.string.onboarding_welcome_title_hyperos
-                } else {
-                    R.string.onboarding_welcome_title_generic
-                },
-            ),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground,
+        GestureEdgeCanvas(
+            interactive = true,
+            showIdleCue = true,
+            height = 228.dp,
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = stringResource(
-                if (hyperOs) {
-                    R.string.onboarding_welcome_body_hyperos
-                } else {
-                    R.string.onboarding_welcome_body_generic
-                },
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GestureSummaryPill(stringResource(R.string.onboarding_pill_back))
-            GestureSummaryPill(stringResource(R.string.onboarding_pill_home))
-            GestureSummaryPill(stringResource(R.string.onboarding_pill_recents))
-        }
-        Spacer(modifier = Modifier.height(24.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(14.dp),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_privacy_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
 
-@Composable
-private fun GestureSummaryPill(label: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-        shape = RoundedCornerShape(50),
-    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = stringResource(
+                    if (hyperOs) {
+                        R.string.onboarding_welcome_title_hyperos
+                    } else {
+                        R.string.onboarding_welcome_title_generic
+                    },
+                ),
+                style = MaterialTheme.typography.headlineMedium.copy(letterSpacing = (-0.4).sp),
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = stringResource(
+                    if (hyperOs) {
+                        R.string.onboarding_welcome_body_hyperos
+                    } else {
+                        R.string.onboarding_welcome_body_generic
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        GestureKeyRow()
+
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            text = stringResource(R.string.onboarding_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -657,12 +646,12 @@ private fun EnableStep(
     val focusStep2 = !restrictedApplies || restrictedDone || openedAppInfo
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         StepHeader(
-            stepNumber = 2,
-            totalSteps = OnboardingPolicy.steps().size,
             title = stringResource(R.string.onboarding_enable_title),
             subtitle = stringResource(
                 when {
@@ -676,95 +665,66 @@ private fun EnableStep(
 
         when {
             isWorking -> {
-                Surface(
-                    color = successContainer.copy(alpha = 0.55f),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
+                GroupedPanel {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        SuccessCheckBadge()
-                        Text(
-                            text = stringResource(R.string.onboarding_enable_running_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = onSuccessContainer,
-                        )
-                        Text(
-                            text = stringResource(
-                                if (autoAdvancing) {
-                                    R.string.onboarding_enable_running_body
-                                } else {
-                                    R.string.onboarding_enable_running_ready_body
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = onSuccessContainer.copy(alpha = 0.85f),
-                            textAlign = TextAlign.Center,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(successContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = onSuccessContainer,
+                                modifier = Modifier.size(15.dp),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = stringResource(R.string.onboarding_enable_running_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (autoAdvancing) {
+                                        R.string.onboarding_enable_running_body
+                                    } else {
+                                        R.string.onboarding_enable_running_ready_body
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
             isStopped -> {
-                WarningNoticeCard(
+                NoticeStrip(
                     title = stringResource(R.string.onboarding_enable_stopped_title),
                     body = stringResource(R.string.onboarding_enable_stopped_body),
                 )
             }
             showShizukuCard -> {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (model.shizukuAutoEnabling) {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 3.dp)
-                        } else {
-                            AutoSetupBadge()
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(50),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.onboarding_shizuku_badge),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            )
-                        }
-                        Text(
-                            text = stringResource(
-                                when {
-                                    model.shizukuAutoEnabling -> R.string.step_shizuku_applying
-                                    enableMethod == EnableMethod.SHIZUKU_AUTO -> R.string.onboarding_enable_card_shizuku_auto
-                                    enableMethod == EnableMethod.SHIZUKU_GRANT -> R.string.onboarding_enable_card_shizuku_grant
-                                    else -> R.string.onboarding_enable_card_shizuku_start
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
+                ShizukuStatusPanel(
+                    model = model,
+                    enableMethod = enableMethod,
+                    restrictedApplies = restrictedApplies,
+                )
             }
             else -> {
                 if (model.shizukuAutoEnableFailed) {
-                    WarningNoticeCard(
+                    NoticeStrip(
                         title = stringResource(R.string.onboarding_enable_failed_title),
                         body = stringResource(R.string.onboarding_enable_failed_body),
                         actionLabel = stringResource(R.string.action_retry).takeIf {
@@ -774,34 +734,37 @@ private fun EnableStep(
                     )
                 }
 
-                if (restrictedApplies) {
-                    NumberedActionCard(
-                        number = 1,
-                        title = stringResource(R.string.step_restricted),
-                        body = stringResource(R.string.step_restricted_body),
-                        hint = stringResource(R.string.onboarding_enable_step_restricted_path),
-                        done = restrictedDone,
-                        highlighted = !focusStep2,
-                        actionLabel = stringResource(R.string.action_open_app_info),
-                        onAction = onOpenAppInfo,
-                        secondaryLabel = stringResource(R.string.action_i_did_it).takeIf { !restrictedDone },
-                        onSecondary = { model.setFlag(SetupFlag.RESTRICTED_SETTINGS_CONFIRMED, true) },
+                GroupedPanel {
+                    if (restrictedApplies) {
+                        ChecklistRow(
+                            number = 1,
+                            title = stringResource(R.string.step_restricted),
+                            body = stringResource(R.string.step_restricted_body),
+                            hint = stringResource(R.string.onboarding_enable_step_restricted_path),
+                            done = restrictedDone,
+                            active = !focusStep2,
+                            showChevron = focusStep2,
+                            onRowClick = onOpenAppInfo,
+                            secondaryLabel = stringResource(R.string.action_i_did_it).takeIf { !restrictedDone },
+                            onSecondary = { model.setFlag(SetupFlag.RESTRICTED_SETTINGS_CONFIRMED, true) },
+                        )
+                        RowDivider()
+                    }
+
+                    ChecklistRow(
+                        number = if (restrictedApplies) 2 else 1,
+                        title = stringResource(R.string.step_accessibility),
+                        body = stringResource(R.string.step_accessibility_body),
+                        hint = stringResource(R.string.onboarding_enable_step_accessibility_path),
+                        done = false,
+                        active = focusStep2,
+                        showChevron = !focusStep2,
+                        onRowClick = onOpenAccessibility,
                     )
                 }
 
-                NumberedActionCard(
-                    number = if (restrictedApplies) 2 else 1,
-                    title = stringResource(R.string.step_accessibility),
-                    body = stringResource(R.string.step_accessibility_body),
-                    hint = stringResource(R.string.onboarding_enable_step_accessibility_path),
-                    done = false,
-                    highlighted = focusStep2,
-                    actionLabel = stringResource(R.string.onboarding_enable_open_accessibility),
-                    onAction = onOpenAccessibility,
-                )
-
                 if (!model.shizukuAutoEnableFailed) {
-                    WarningNoticeCard(
+                    NoticeStrip(
                         title = stringResource(R.string.onboarding_no_shizuku_warning_title),
                         body = stringResource(R.string.onboarding_no_shizuku_warning_body),
                         actionLabel = stringResource(
@@ -820,6 +783,90 @@ private fun EnableStep(
 }
 
 @Composable
+private fun ShizukuStatusPanel(
+    model: AppModel,
+    enableMethod: EnableMethod,
+    restrictedApplies: Boolean,
+) {
+    val statusDotColor = when {
+        model.shizukuAutoEnabling -> MaterialTheme.colorScheme.primary
+        enableMethod == EnableMethod.SHIZUKU_AUTO -> success
+        else -> warning
+    }
+    val statusLabel = when {
+        model.shizukuAutoEnabling -> R.string.step_shizuku_applying
+        enableMethod == EnableMethod.SHIZUKU_AUTO -> R.string.onboarding_shizuku_state_ready
+        enableMethod == EnableMethod.SHIZUKU_GRANT -> R.string.onboarding_shizuku_state_permission
+        else -> R.string.onboarding_shizuku_state_stopped
+    }
+    val detail = when {
+        model.shizukuAutoEnabling -> R.string.step_shizuku_applying
+        enableMethod == EnableMethod.SHIZUKU_AUTO -> R.string.onboarding_enable_card_shizuku_auto
+        enableMethod == EnableMethod.SHIZUKU_GRANT -> R.string.onboarding_enable_card_shizuku_grant
+        else -> R.string.onboarding_enable_card_shizuku_start
+    }
+
+    GroupedPanel {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (model.shizukuAutoEnabling) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 2.dp,
+                    )
+                } else {
+                    StatusDot(color = statusDotColor)
+                }
+                Text(
+                    text = stringResource(statusLabel),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = stringResource(detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        RowDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.onboarding_shizuku_will_enable),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (restrictedApplies) {
+                Text(
+                    text = stringResource(R.string.step_restricted),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = stringResource(R.string.step_accessibility),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+@Composable
 private fun KeepRunningStep(
     model: AppModel,
     hyperOs: Boolean,
@@ -830,16 +877,17 @@ private fun KeepRunningStep(
     onOpenBattery: () -> Unit,
     onRequestNotifications: () -> Unit,
 ) {
+    val autostartDone = model.record.autostartConfirmed
+    val requiredTotal = if (hyperOs) 2 else 1
+    val requiredDone = (if (hyperOs && autostartDone) 1 else 0) + (if (batteryDone) 1 else 0)
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            ReliabilityShieldBadge()
-        }
         StepHeader(
-            stepNumber = 3,
-            totalSteps = OnboardingPolicy.steps().size,
             title = stringResource(
                 if (hyperOs) {
                     R.string.onboarding_keep_running_title_hyperos
@@ -854,93 +902,97 @@ private fun KeepRunningStep(
                     R.string.onboarding_keep_running_body_generic
                 },
             ),
-            centered = true,
+            statusEyebrow = stringResource(R.string.setup_progress_ratio, requiredDone, requiredTotal),
+            statusDotColor = if (requiredDone == requiredTotal) success else MaterialTheme.colorScheme.primary,
         )
 
-        var number = 1
-        if (hyperOs) {
-            val autostartDone = model.record.autostartConfirmed
-            val promptAutostartDone = visitedAutostart && !autostartDone
-            NumberedActionCard(
+        GroupedPanel {
+            var number = 1
+            if (hyperOs) {
+                val promptAutostartDone = visitedAutostart && !autostartDone
+                ChecklistRow(
+                    number = number++,
+                    title = stringResource(R.string.step_autostart),
+                    body = stringResource(R.string.step_autostart_body),
+                    done = autostartDone,
+                    active = !autostartDone,
+                    actionLabel = stringResource(
+                        when {
+                            autostartDone -> R.string.onboarding_action_marked_done
+                            promptAutostartDone -> R.string.action_i_did_it
+                            else -> R.string.onboarding_action_open
+                        },
+                    ),
+                    onAction = if (promptAutostartDone) {
+                        { model.setFlag(SetupFlag.AUTOSTART_CONFIRMED, true) }
+                    } else {
+                        onOpenAutostart
+                    },
+                    secondaryLabel = when {
+                        autostartDone -> stringResource(R.string.action_undo)
+                        promptAutostartDone -> stringResource(R.string.onboarding_action_reopen)
+                        else -> stringResource(R.string.action_i_did_it)
+                    },
+                    onSecondary = if (promptAutostartDone) {
+                        onOpenAutostart
+                    } else {
+                        { model.setFlag(SetupFlag.AUTOSTART_CONFIRMED, !autostartDone) }
+                    },
+                )
+                RowDivider()
+            }
+
+            val promptBatteryDone = visitedBattery && !batteryDone && !model.batteryUnrestricted
+            ChecklistRow(
                 number = number++,
-                title = stringResource(R.string.step_autostart),
-                body = stringResource(R.string.step_autostart_body),
-                done = autostartDone,
-                highlighted = !autostartDone,
+                title = stringResource(R.string.step_battery),
+                body = stringResource(R.string.step_battery_body),
+                done = batteryDone,
+                active = !batteryDone && (!hyperOs || autostartDone),
                 actionLabel = stringResource(
                     when {
-                        autostartDone -> R.string.onboarding_action_marked_done
-                        promptAutostartDone -> R.string.action_i_did_it
+                        batteryDone -> R.string.onboarding_action_marked_done
+                        promptBatteryDone -> R.string.action_i_did_it
                         else -> R.string.onboarding_action_open
                     },
                 ),
-                onAction = if (promptAutostartDone) {
-                    { model.setFlag(SetupFlag.AUTOSTART_CONFIRMED, true) }
+                onAction = if (promptBatteryDone) {
+                    { model.setFlag(SetupFlag.BATTERY_CONFIRMED, true) }
                 } else {
-                    onOpenAutostart
+                    onOpenBattery
                 },
                 secondaryLabel = when {
-                    autostartDone -> stringResource(R.string.action_undo)
-                    promptAutostartDone -> stringResource(R.string.onboarding_action_reopen)
+                    model.batteryUnrestricted -> null
+                    model.record.batteryConfirmed -> stringResource(R.string.action_undo)
+                    promptBatteryDone -> stringResource(R.string.onboarding_action_reopen)
                     else -> stringResource(R.string.action_i_did_it)
                 },
-                onSecondary = if (promptAutostartDone) {
-                    onOpenAutostart
-                } else {
-                    { model.setFlag(SetupFlag.AUTOSTART_CONFIRMED, !autostartDone) }
+                onSecondary = when {
+                    model.batteryUnrestricted -> null
+                    promptBatteryDone -> onOpenBattery
+                    else -> {
+                        { model.setFlag(SetupFlag.BATTERY_CONFIRMED, !model.record.batteryConfirmed) }
+                    }
                 },
             )
-        }
 
-        val promptBatteryDone = visitedBattery && !batteryDone && !model.batteryUnrestricted
-        NumberedActionCard(
-            number = number++,
-            title = stringResource(R.string.step_battery),
-            body = stringResource(R.string.step_battery_body),
-            done = batteryDone,
-            highlighted = !batteryDone && (!hyperOs || model.record.autostartConfirmed),
-            actionLabel = stringResource(
-                when {
-                    batteryDone -> R.string.onboarding_action_marked_done
-                    promptBatteryDone -> R.string.action_i_did_it
-                    else -> R.string.onboarding_action_open
-                },
-            ),
-            onAction = if (promptBatteryDone) {
-                { model.setFlag(SetupFlag.BATTERY_CONFIRMED, true) }
-            } else {
-                onOpenBattery
-            },
-            secondaryLabel = when {
-                model.batteryUnrestricted -> null
-                model.record.batteryConfirmed -> stringResource(R.string.action_undo)
-                promptBatteryDone -> stringResource(R.string.onboarding_action_reopen)
-                else -> stringResource(R.string.action_i_did_it)
-            },
-            onSecondary = when {
-                model.batteryUnrestricted -> null
-                promptBatteryDone -> onOpenBattery
-                else -> {
-                    { model.setFlag(SetupFlag.BATTERY_CONFIRMED, !model.record.batteryConfirmed) }
-                }
-            },
-        )
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val notifyDone = model.notificationPermissionGranted
-            NumberedActionCard(
-                number = number,
-                title = stringResource(R.string.onboarding_notify_title),
-                body = stringResource(R.string.onboarding_notify_body),
-                done = notifyDone,
-                highlighted = false,
-                actionLabel = stringResource(
-                    if (notifyDone) R.string.onboarding_action_allowed else R.string.onboarding_action_allow,
-                ),
-                actionEnabled = !notifyDone,
-                onAction = onRequestNotifications,
-                badge = stringResource(R.string.onboarding_optional_badge),
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                RowDivider()
+                val notifyDone = model.notificationPermissionGranted
+                ChecklistRow(
+                    number = number,
+                    title = stringResource(R.string.onboarding_notify_title),
+                    optionalLabel = stringResource(R.string.onboarding_optional_badge),
+                    body = stringResource(R.string.onboarding_notify_body),
+                    done = notifyDone,
+                    active = false,
+                    actionLabel = stringResource(
+                        if (notifyDone) R.string.onboarding_action_allowed else R.string.onboarding_action_allow,
+                    ),
+                    actionEnabled = !notifyDone,
+                    onAction = onRequestNotifications,
+                )
+            }
         }
     }
 }
@@ -960,166 +1012,149 @@ private fun FinishStep(
     val canPromptTile = TileAddOutcome.promptAvailable(Build.VERSION.SDK_INT)
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        if (ready) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                SuccessCheckBadge()
-            }
-        }
         StepHeader(
-            stepNumber = 4,
-            totalSteps = OnboardingPolicy.steps().size,
             title = stringResource(
                 if (ready) R.string.onboarding_finish_title_ready else R.string.onboarding_finish_title_skipped,
             ),
             subtitle = stringResource(
                 if (ready) R.string.onboarding_finish_body_ready else R.string.onboarding_finish_body_skipped,
             ),
-            centered = ready,
+            statusEyebrow = stringResource(
+                if (ready) R.string.status_active else R.string.status_inactive,
+            ),
+            statusDotColor = if (ready) success else MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        // Compact visual gesture cheat sheet
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.onboarding_try_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                GestureGuideRow(
-                    kind = MiniGestureKind.BACK,
-                    title = stringResource(R.string.gesture_back_name),
-                    subtitle = stringResource(R.string.onboarding_try_back),
-                )
-                GestureGuideRow(
-                    kind = MiniGestureKind.HOME,
-                    title = stringResource(R.string.value_home_label),
-                    subtitle = stringResource(R.string.onboarding_try_home),
-                )
-                GestureGuideRow(
-                    kind = MiniGestureKind.RECENTS,
-                    title = stringResource(R.string.value_recents_label),
-                    subtitle = stringResource(R.string.onboarding_try_recents),
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GestureEdgeCanvas(
+                interactive = true,
+                height = 192.dp,
+                showHintCaption = true,
+            )
+            GestureKeyRow()
         }
 
-        Text(
-            text = stringResource(R.string.onboarding_extras_title),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-
-        ExtraActionCard(
-            title = stringResource(R.string.onboarding_tile_title),
-            body = stringResource(R.string.onboarding_tile_body),
-            outcome = tileOutcome?.let { tileOutcomeMessage(it) },
-            done = tileAdded,
-            actionLabel = stringResource(
-                if (tileAdded) R.string.chip_done else R.string.action_add_tile,
-            ),
-            actionVisible = tileAdded || canPromptTile,
-            onAction = onAddTile,
-        )
-
-        if (hyperOs) {
-            val needsTileFirst = !tileAdded && !barHidden
-            val useShizuku = model.canHideNavigationBarWithShizuku
-            ExtraActionCard(
-                title = stringResource(R.string.onboarding_nav_bar_title),
-                body = stringResource(
-                    when {
-                        needsTileFirst -> R.string.onboarding_nav_bar_safety_hint
-                        useShizuku -> R.string.onboarding_nav_bar_body_shizuku
-                        else -> R.string.onboarding_nav_bar_body
-                    },
-                ),
-                outcome = navigationOutcome?.let { enableOutcomeMessage(it) },
-                done = barHidden,
-                actionLabel = stringResource(
-                    when {
-                        barHidden -> R.string.step_navigation_bar_done
-                        model.hidingNavigationBar -> R.string.action_hiding_navigation_bar
-                        useShizuku -> R.string.action_hide_navigation_bar
-                        else -> R.string.action_open_navigation_settings
-                    },
-                ),
-                actionEnabled = !barHidden && !needsTileFirst && !model.hidingNavigationBar,
-                onAction = onOpenNavigationSettings,
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.onboarding_extras_title),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
 
-            if (model.shizukuInstalled || model.shizukuStatus != ShizukuSetupStatus.UNAVAILABLE) {
-                val recovery = model.recoveryState
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            GroupedPanel {
+                ExtraRow(
+                    title = stringResource(R.string.onboarding_tile_title),
+                    body = stringResource(R.string.onboarding_tile_body),
+                    outcome = tileOutcome?.let { tileOutcomeMessage(it) },
+                    done = tileAdded,
+                    actionLabel = stringResource(
+                        if (tileAdded) R.string.chip_done else R.string.action_add_tile,
+                    ),
+                    actionVisible = tileAdded || canPromptTile,
+                    onAction = onAddTile,
+                )
+
+                if (hyperOs) {
+                    RowDivider()
+                    val needsTileFirst = !tileAdded && !barHidden
+                    val useShizuku = model.canHideNavigationBarWithShizuku
+                    ExtraRow(
+                        title = stringResource(R.string.onboarding_nav_bar_title),
+                        body = stringResource(
+                            when {
+                                needsTileFirst -> R.string.onboarding_nav_bar_safety_hint
+                                useShizuku -> R.string.onboarding_nav_bar_body_shizuku
+                                else -> R.string.onboarding_nav_bar_body
+                            },
+                        ),
+                        outcome = navigationOutcome?.let { enableOutcomeMessage(it) },
+                        done = barHidden,
+                        doneLabel = stringResource(R.string.step_navigation_bar_done),
+                        actionLabel = stringResource(
+                            when {
+                                barHidden -> R.string.step_navigation_bar_done
+                                model.hidingNavigationBar -> R.string.action_hiding_navigation_bar
+                                useShizuku -> R.string.action_hide_navigation_bar
+                                else -> R.string.action_open_navigation_settings
+                            },
+                        ),
+                        actionEnabled = !barHidden && !needsTileFirst && !model.hidingNavigationBar,
+                        onAction = onOpenNavigationSettings,
+                    )
+
+                    if (model.shizukuInstalled || model.shizukuStatus != ShizukuSetupStatus.UNAVAILABLE) {
+                        RowDivider()
+                        val recovery = model.recoveryState
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .toggleable(
+                                    value = recovery.enabled,
+                                    role = Role.Switch,
+                                    onValueChange = { model.setRecoveryEnabled(it) },
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Text(
-                                    text = stringResource(R.string.onboarding_recovery_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = stringResource(R.string.onboarding_recovery_body),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(
-                                checked = recovery.enabled,
-                                onCheckedChange = { model.setRecoveryEnabled(it) },
-                            )
-                        }
-                        if (recovery.enabled) {
-                            val hintRes = when (recovery.status) {
-                                RecoveryStatus.VERIFIED -> R.string.onboarding_recovery_hint_active
-                                RecoveryStatus.SHIZUKU_UNAVAILABLE -> R.string.onboarding_recovery_hint_unavailable
-                                RecoveryStatus.SETUP_INCOMPLETE -> R.string.onboarding_recovery_hint_setup
-                                RecoveryStatus.PERMISSION_DENIED -> R.string.recovery_status_permission
-                                else -> null
-                            }
-                            hintRes?.let {
-                                Text(
-                                    text = stringResource(it),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (recovery.status == RecoveryStatus.VERIFIED) {
-                                        success
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    },
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.onboarding_recovery_title),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.onboarding_recovery_body),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(
+                                    checked = recovery.enabled,
+                                    onCheckedChange = null,
                                 )
                             }
-                            if (recovery.status == RecoveryStatus.PERMISSION_DENIED) {
-                                OutlinedButton(onClick = model::requestShizukuPermission) {
-                                    Text(stringResource(R.string.onboarding_enable_grant_shizuku))
+                            if (recovery.enabled) {
+                                val hintRes = when (recovery.status) {
+                                    RecoveryStatus.VERIFIED -> R.string.onboarding_recovery_hint_active
+                                    RecoveryStatus.SHIZUKU_UNAVAILABLE -> R.string.onboarding_recovery_hint_unavailable
+                                    RecoveryStatus.SETUP_INCOMPLETE -> R.string.onboarding_recovery_hint_setup
+                                    RecoveryStatus.PERMISSION_DENIED -> R.string.recovery_status_permission
+                                    else -> null
+                                }
+                                hintRes?.let {
+                                    Text(
+                                        text = stringResource(it),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (recovery.status == RecoveryStatus.VERIFIED) {
+                                            success
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                    )
+                                }
+                                if (recovery.status == RecoveryStatus.PERMISSION_DENIED) {
+                                    OutlinedButton(
+                                        onClick = model::requestShizukuPermission,
+                                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                                    ) {
+                                        Text(stringResource(R.string.onboarding_enable_grant_shizuku))
+                                    }
                                 }
                             }
                         }
@@ -1132,185 +1167,288 @@ private fun FinishStep(
 
 @Composable
 private fun StepHeader(
-    stepNumber: Int,
-    totalSteps: Int,
     title: String,
     subtitle: String,
-    centered: Boolean = false,
+    statusEyebrow: String? = null,
+    statusDotColor: Color? = null,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = stringResource(R.string.onboarding_step_label, stepNumber, totalSteps),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold,
-        )
+        if (statusEyebrow != null && statusDotColor != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatusDot(color = statusDotColor)
+                Text(
+                    text = statusEyebrow,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+            style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = (-0.25).sp),
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NumberedActionCard(
-    number: Int,
-    title: String,
-    body: String,
-    hint: String? = null,
-    badge: String? = null,
-    done: Boolean,
-    highlighted: Boolean,
-    actionLabel: String,
-    actionEnabled: Boolean = true,
-    onAction: () -> Unit,
-    secondaryLabel: String? = null,
-    onSecondary: (() -> Unit)? = null,
-) {
-    val border = when {
-        done -> BorderStroke(1.dp, success.copy(alpha = 0.45f))
-        highlighted -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-    }
-    val container = when {
-        done -> successContainer.copy(alpha = 0.25f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
-    }
-
+private fun GroupedPanel(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        color = container,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(18.dp),
-        border = border,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                done -> successContainer
-                                highlighted -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (done) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = onSuccessContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    } else {
-                        Text(
-                            text = number.toString(),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = if (highlighted) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        )
-                    }
-                }
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
 
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+private fun StatusDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+@Composable
+private fun NoticeStrip(
+    title: String,
+    body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(warning),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = warning,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp),
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        badge?.let {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(50),
-                            ) {
-                                Text(
-                                    text = it,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     Text(
                         text = body,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    hint?.let {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.padding(top = 4.dp),
+                    if (actionLabel != null && onAction != null) {
+                        TextButton(
+                            onClick = onAction,
+                            contentPadding = PaddingValues(horizontal = 0.dp),
                         ) {
                             Text(
-                                text = it,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                text = actionLabel,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChecklistRow(
+    number: Int,
+    title: String,
+    body: String,
+    optionalLabel: String? = null,
+    hint: String? = null,
+    done: Boolean,
+    active: Boolean,
+    showChevron: Boolean = false,
+    onRowClick: (() -> Unit)? = null,
+    actionLabel: String? = null,
+    actionEnabled: Boolean = true,
+    onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+) {
+    val largeFont = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
+    val rowModifier = if (onRowClick != null) {
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onRowClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    } else {
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+    }
+
+    Column(
+        modifier = rowModifier,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            done -> successContainer
+                            active -> MaterialTheme.colorScheme.primary
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (done) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = onSuccessContainer,
+                        modifier = Modifier.size(14.dp),
+                    )
+                } else {
+                    Text(
+                        text = number.toString(),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (active) {
+                            MaterialTheme.colorScheme.onPrimary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    optionalLabel?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Text(
+                    text = body,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                hint?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
+
+            if (showChevron) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+
+        val hasPrimary = actionLabel != null && onAction != null
+        val hasSecondary = secondaryLabel != null && onSecondary != null
+        if (hasPrimary || hasSecondary) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 40.dp),
+                modifier = if (largeFont) Modifier else Modifier.padding(start = 36.dp),
             ) {
-                if (done) {
-                    OutlinedButton(onClick = onAction, enabled = actionEnabled) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(actionLabel)
-                    }
-                } else {
-                    OutlinedButton(onClick = onAction, enabled = actionEnabled) {
+                if (hasPrimary) {
+                    OutlinedButton(
+                        onClick = onAction,
+                        enabled = actionEnabled,
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        if (done) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
                         Text(actionLabel)
                     }
                 }
-                if (secondaryLabel != null && onSecondary != null) {
+                if (hasSecondary) {
                     TextButton(onClick = onSecondary) {
                         Text(secondaryLabel)
                     }
@@ -1321,137 +1459,64 @@ private fun NumberedActionCard(
 }
 
 @Composable
-private fun WarningNoticeCard(
-    title: String,
-    body: String,
-    actionLabel: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Surface(
-        color = warningContainer.copy(alpha = 0.65f),
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = onWarningContainer,
-                modifier = Modifier.size(20.dp),
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = onWarningContainer,
-                )
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = onWarningContainer.copy(alpha = 0.9f),
-                )
-                if (actionLabel != null && onAction != null) {
-                    TextButton(
-                        onClick = onAction,
-                        contentPadding = PaddingValues(horizontal = 0.dp),
-                    ) {
-                        Text(actionLabel, color = onWarningContainer, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun GestureGuideRow(
-    kind: MiniGestureKind,
-    title: String,
-    subtitle: String,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        MiniGestureIcon(kind = kind)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExtraActionCard(
+private fun ExtraRow(
     title: String,
     body: String,
     outcome: String? = null,
     done: Boolean,
+    doneLabel: String = stringResource(R.string.chip_done),
     actionLabel: String,
     actionVisible: Boolean = true,
     actionEnabled: Boolean = !done,
     onAction: () -> Unit,
 ) {
-    Surface(
-        color = if (done) successContainer.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(18.dp),
-        border = if (done) BorderStroke(1.dp, success.copy(alpha = 0.45f)) else null,
-        modifier = Modifier.fillMaxWidth(),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                if (done) {
-                    StatusChip(stringResource(R.string.chip_done), Tone.GOOD)
-                }
-            }
             Text(
-                text = body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
             )
-            outcome?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            if (done) {
+                StatusChip(doneLabel, Tone.GOOD)
             }
-            if (actionVisible && !done) {
-                OutlinedButton(onClick = onAction, enabled = actionEnabled) {
-                    Text(actionLabel)
-                }
+        }
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        outcome?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (actionVisible && !done) {
+            OutlinedButton(
+                onClick = onAction,
+                enabled = actionEnabled,
+                shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+            ) {
+                Text(actionLabel)
             }
         }
     }
 }
 
-private const val TRANSITION_MS = 260
+private const val TRANSITION_MS = 220
 private const val AUTO_ADVANCE_DELAY_MS = 700L
+private const val STACKED_FONT_SCALE = 1.4f
+private val CONTENT_MAX_WIDTH = 600.dp
+private val BUTTON_CORNER_RADIUS = 12.dp

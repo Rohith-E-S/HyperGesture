@@ -125,21 +125,25 @@
     <string name="onboarding_step_label">Step %1$d of %2$d</string>
 
     <string name="onboarding_welcome_title_hyperos">Gestures, any launcher</string>
-    <string name="onboarding_welcome_body_hyperos">Keep smooth edge gestures on HyperOS while using Nova, Niagara, Lawnchair, or any launcher — no root or computer needed.</string>
-    <string name="onboarding_welcome_title_generic">Smooth edge gestures</string>
-    <string name="onboarding_welcome_body_generic">Swipe from the screen edges for Back, Home, and Recents — fast, customizable, and completely private.</string>
-    <string name="onboarding_pill_back">Side swipe · Back</string>
-    <string name="onboarding_pill_home">Swipe up · Home</string>
-    <string name="onboarding_pill_recents">Hold · Recents</string>
+    <string name="onboarding_welcome_body_hyperos">Edge gestures on HyperOS with Nova, Niagara, Lawnchair, or any launcher. No root or computer needed.</string>
+    <string name="onboarding_welcome_title_generic">Edge gestures</string>
+    <string name="onboarding_welcome_body_generic">Back from the sides, Home and Recents from the bottom. No screen reading, no tracking.</string>
+    <string name="onboarding_key_back">Swipe side edge</string>
+    <string name="onboarding_key_home">Swipe up</string>
+    <string name="onboarding_key_recents">Swipe up &amp; hold</string>
     <string name="onboarding_privacy_note">Edge strips only — never reads screen content or keystrokes.</string>
 
     <string name="onboarding_enable_title">Turn on gestures</string>
-    <string name="onboarding_enable_subtitle_manual">Two quick toggles let HyperGesture detect edge swipes and trigger Back, Home, and Recents.</string>
-    <string name="onboarding_enable_subtitle_manual_legacy">One quick toggle lets HyperGesture detect edge swipes and trigger Back, Home, and Recents.</string>
-    <string name="onboarding_enable_subtitle_shizuku">Use Shizuku to turn on gestures without digging through system menus.</string>
-    <string name="onboarding_enable_card_shizuku_auto">Shizuku is ready. Tap below to turn on restricted settings and accessibility automatically.</string>
-    <string name="onboarding_enable_card_shizuku_grant">Shizuku is running. Allow access so HyperGesture can enable its permissions automatically.</string>
-    <string name="onboarding_enable_card_shizuku_start">Open Shizuku and start its service, then return here for one-tap setup.</string>
+    <string name="onboarding_enable_subtitle_manual">Two system switches let HyperGesture detect edge swipes for Back, Home, and Recents.</string>
+    <string name="onboarding_enable_subtitle_manual_legacy">One system switch lets HyperGesture detect edge swipes for Back, Home, and Recents.</string>
+    <string name="onboarding_enable_subtitle_shizuku">Shizuku can turn on permissions without opening system menus.</string>
+    <string name="onboarding_shizuku_state_ready">Shizuku is ready</string>
+    <string name="onboarding_shizuku_state_permission">Permission needed</string>
+    <string name="onboarding_shizuku_state_stopped">Shizuku is stopped</string>
+    <string name="onboarding_shizuku_will_enable">Enabled automatically</string>
+    <string name="onboarding_enable_card_shizuku_auto">Tap below to enable restricted settings and accessibility in one step.</string>
+    <string name="onboarding_enable_card_shizuku_grant">Allow Shizuku access so HyperGesture can turn on its permissions.</string>
+    <string name="onboarding_enable_card_shizuku_start">Start Shizuku, then come back here for one-tap setup.</string>
     <string name="onboarding_enable_running_subtitle">Required permissions are active.</string>
     <string name="onboarding_enable_running_title">Gestures are live</string>
     <string name="onboarding_enable_running_body">Continuing to the next step…</string>
@@ -147,23 +151,22 @@
     <string name="onboarding_enable_stopped_title">Service stopped</string>
     <string name="onboarding_enable_stopped_body">The Accessibility switch is on, but Android stopped the service. Open Accessibility and toggle it off and back on.</string>
     <string name="onboarding_enable_failed_title">Automatic setup didn\'t finish</string>
-    <string name="onboarding_enable_failed_body">No problem — you can retry with Shizuku or finish these quick steps manually.</string>
+    <string name="onboarding_enable_failed_body">Retry with Shizuku or finish these steps manually below.</string>
     <string name="onboarding_enable_open_accessibility">Open Accessibility</string>
     <string name="onboarding_enable_grant_shizuku">Allow Shizuku access</string>
     <string name="onboarding_enable_step_restricted_path">App info  ›  ⋮  ›  Allow restricted settings</string>
     <string name="onboarding_enable_step_accessibility_path">Downloaded apps  ›  HyperGesture  ›  On</string>
-    <string name="onboarding_shizuku_badge">Automatic setup</string>
     <string name="onboarding_no_shizuku_warning_title">Most features need Shizuku</string>
-    <string name="onboarding_no_shizuku_warning_body">You can continue manually, but most features might not work without Shizuku — including hiding the 3-button bar, keeping it hidden after reboots, automatic setup, and the 1-tap accessibility pause for banking apps.</string>
+    <string name="onboarding_no_shizuku_warning_body">Without Shizuku, most features may not work — including hiding the 3-button bar, keeping it hidden after reboots, one-tap setup, and the banking app pause tile.</string>
     <string name="onboarding_shizuku_sheet_title">Recommended: Set up with Shizuku</string>
     <string name="onboarding_shizuku_sheet_body">Most features might not work properly without Shizuku. It enables restricted settings and accessibility in one tap, hides and recovers the 3-button bar on HyperOS, and powers the 1-tap accessibility pause for banking apps.</string>
     <string name="onboarding_shizuku_download">Get Shizuku</string>
     <string name="onboarding_shizuku_close">Got it</string>
 
     <string name="onboarding_keep_running_title_hyperos">Keep gestures running</string>
-    <string name="onboarding_keep_running_body_hyperos">HyperOS closes background apps aggressively. These settings stop your gestures from disappearing after a restart or overnight.</string>
+    <string name="onboarding_keep_running_body_hyperos">HyperOS closes background apps aggressively. These settings keep gestures alive overnight and after restarts.</string>
     <string name="onboarding_keep_running_title_generic">Keep gestures responsive</string>
-    <string name="onboarding_keep_running_body_generic">Prevent Android from putting HyperGesture to sleep, and optionally allow alerts if gestures ever stop.</string>
+    <string name="onboarding_keep_running_body_generic">Keep Android from putting HyperGesture to sleep, and optionally allow alerts if gestures stop.</string>
     <string name="onboarding_notify_title">Gestures-off alert</string>
     <string name="onboarding_notify_body">Shows a quick notification with a Turn on shortcut if the system ever disables accessibility.</string>
     <string name="onboarding_action_allow">Allow</string>
@@ -174,12 +177,9 @@
 
     <string name="onboarding_finish_title_ready">You\'re all set</string>
     <string name="onboarding_finish_title_skipped">Finishing touches</string>
-    <string name="onboarding_finish_body_ready">Your edge gestures are active. Add the optional extras below for the best daily experience.</string>
-    <string name="onboarding_finish_body_skipped">You can finish enabling gestures anytime from Home. Here are the handy extras to know about.</string>
-    <string name="onboarding_try_title">Quick gesture guide</string>
-    <string name="onboarding_try_back">Swipe inward from left or right edge</string>
-    <string name="onboarding_try_home">Swipe up from the bottom edge</string>
-    <string name="onboarding_try_recents">Swipe up from the bottom and hold</string>
+    <string name="onboarding_finish_body_ready">Try the edge gestures inside the frame below, then add any extras you want.</string>
+    <string name="onboarding_finish_body_skipped">You can finish turning on gestures anytime from Home. Here are the optional extras.</string>
+    <string name="onboarding_try_pad_hint">Try swiping from any edge</string>
     <string name="value_home_label">Home</string>
     <string name="value_recents_label">Recents</string>
     <string name="onboarding_extras_title">Optional extras</string>
@@ -190,10 +190,10 @@
     <string name="onboarding_nav_bar_body_shizuku">Hides the 3-button bar automatically using Shizuku (falls back to Settings if blocked).</string>
     <string name="onboarding_nav_bar_safety_hint">Add the Control Center tile first so you always have a quick way back.</string>
     <string name="onboarding_recovery_title">Keep 3-button bar hidden</string>
-    <string name="onboarding_recovery_body">Automatically restores gesture mode after reboots or launcher changes. Uses Shizuku.</string>
+    <string name="onboarding_recovery_body">Automatically hides the 3-button bar again after reboots or launcher changes. Uses Shizuku.</string>
     <string name="onboarding_recovery_hint_setup">Finish Accessibility, Autostart, and Battery setup to activate.</string>
-    <string name="onboarding_recovery_hint_unavailable">Start Shizuku to activate automatic bar recovery.</string>
-    <string name="onboarding_recovery_hint_active">Active — gesture mode is verified.</string>
+    <string name="onboarding_recovery_hint_unavailable">Start Shizuku to keep the bar hidden automatically.</string>
+    <string name="onboarding_recovery_hint_active">Active — keeping the 3-button bar hidden.</string>
     <string name="onboarding_optional_badge">Optional</string>
 
     <!-- Capability 2: the HyperOS navigation integration. -->
