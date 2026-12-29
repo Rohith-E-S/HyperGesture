@@ -62,8 +62,11 @@ case "${previous_cts_node}" in
   *'checked="false"'*) previous_cts='false' ;;
   *) ;;
 esac
-# shellcheck disable=SC2310 # a failure cycling off is surfaced by the enable check below
-set_toggle_id switch_circle_to_search false >/dev/null 2>&1 || true
+# shellcheck disable=SC2310 # the failure branch reports and exits, which is the point
+if ! set_toggle_id switch_circle_to_search false; then
+  echo "Failed to turn Circle to Search off before reloading the system delay." >&2
+  exit 1
+fi
 # shellcheck disable=SC2310 # the failure branch reports and exits, which is the point
 if ! set_toggle_id switch_circle_to_search true; then
   echo "The Circle to Search cases cannot run while the feature is off." >&2
