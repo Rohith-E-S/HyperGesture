@@ -30,6 +30,16 @@ HyperGesture makes third-party launchers feel native on HyperOS without root, pe
 - **Banking-app friendly** — A Control Center tile pauses gestures in one tap and restores your navigation buttons; with Shizuku, it also toggles off the accessibility service until your next tap.
 - **Private & verifiable** — Zero ads, zero analytics, zero screen reading. Every release is signed in CI, published with a SHA-256 checksum, and gated behind emulator end-to-end gesture tests.
 
+## Screenshots
+
+| Walkthrough | Home | Updates (Obtainium) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/walkthrough.png" alt="Interactive first-run walkthrough" width="240" /> | <img src="docs/screenshots/home.png" alt="Home screen" width="240" /> | <img src="docs/screenshots/updates.png" alt="Updates screen with Obtainium deep link" width="240" /> |
+
+| Setup (Shizuku) | Setup (No Shizuku) |
+| :---: | :---: |
+| <img src="docs/screenshots/setup-shizuku.png" alt="Shizuku setup tab" width="240" /> | <img src="docs/screenshots/setup-manual.png" alt="Manual no-Shizuku setup tab" width="240" /> |
+
 ## Gestures
 
 | Gesture | Action |
@@ -60,7 +70,7 @@ Start [Shizuku](https://shizuku.rikka.app/download/) once (Wireless Debugging wo
 1. In HyperGesture, stay on the **Shizuku** tab and grant **Use Shizuku**. HyperGesture automatically enables **Allow restricted settings** (Android 13+) and **Accessibility** (plus the battery optimization exemption off HyperOS).
 2. On HyperOS, manually enable **Autostart** and set **Battery: no restrictions**—HyperOS does not allow Shizuku to change those two settings.
 3. Add the **HyperGesture** Control Center tile as your quick safety toggle.
-4. *(Optional, HyperOS)* Hide the 3-button bar and turn on **Keep 3-button bar hidden** in Setup.
+4. *(Optional, HyperOS)* Hide the 3-button bar and turn on **Hide 3-button bar permanently** in Setup.
 
 ### Without Shizuku: manual setup
 
@@ -84,7 +94,7 @@ Some banking and payment apps refuse to run while any accessibility service is a
 
 ## Keeping the 3-button bar hidden (HyperOS)
 
-HyperOS automatically reverts to 3-button navigation after reboots and launcher changes. Once **Accessibility**, **Autostart**, and **Battery** setup are complete, turning on **Keep 3-button bar hidden** in Setup uses Shizuku to re-apply gesture mode automatically.
+HyperOS automatically reverts to 3-button navigation after reboots and launcher changes. Once **Accessibility**, **Autostart**, and **Battery** setup are complete, turning on **Hide 3-button bar permanently** in Setup uses Shizuku to re-apply gesture mode automatically.
 
 > [!TIP]
 > Allow notification permission for **Gestures-off alert** (Android 13+) so HyperGesture can show a direct **Turn on** shortcut if HyperOS ever stops the accessibility service.

@@ -189,7 +189,7 @@
     <string name="onboarding_nav_bar_body">Reclaim the bottom screen space once your safety tile is ready.</string>
     <string name="onboarding_nav_bar_body_shizuku">Hides the 3-button bar automatically using Shizuku (falls back to Settings if blocked).</string>
     <string name="onboarding_nav_bar_safety_hint">Add the Control Center tile first so you always have a quick way back.</string>
-    <string name="onboarding_recovery_title">Keep 3-button bar hidden</string>
+    <string name="onboarding_recovery_title">Hide 3-button bar permanently</string>
     <string name="onboarding_recovery_body">Automatically hides the 3-button bar again after reboots or launcher changes. Uses Shizuku.</string>
     <string name="onboarding_recovery_hint_setup">Finish Accessibility, Autostart, and Battery setup to activate.</string>
     <string name="onboarding_recovery_hint_unavailable">Start Shizuku to keep the bar hidden automatically.</string>

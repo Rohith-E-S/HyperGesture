@@ -1,0 +1,422 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026  Henrique Almeida <me@h3nc4.com>
+  Copyright (C) 2026  Victor Eduardo (@victoresidoro)
+
+  This file is part of HyperGesture.
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="app_name">HyperGesture</string>
+
+    <!-- Shown by the system in the accessibility settings list. -->
+    <string name="accessibility_service_description">识别来自屏幕边缘的滑动，执行返回、桌面和最近任务操作。此服务仅用于导航，不会读取屏幕内容、按键输入或发送任何数据到设备外部。仅在你开启更新检查时，应用才会连接 GitHub。</string>
+    <string name="accessibility_service_summary">边缘手势导航</string>
+
+    <!-- Status, the first thing on home. The tile reuses the two short ones. -->
+    <string name="status_active">已启用</string>
+    <string name="status_inactive">未运行</string>
+    <string name="status_off">手势已关闭</string>
+    <string name="status_off_body">无障碍权限未开启，边缘手势尚未运行。</string>
+    <string name="status_restricted_hint">开关呈灰色？请先在应用信息中允许受限设置。</string>
+    <string name="status_stopped">手势已停止</string>
+    <string name="status_stopped_body">开关已开启，但服务未运行。请将其关闭后再重新开启。</string>
+    <string name="status_working">手势已开启</string>
+    <string name="status_paused">手势已暂停</string>
+    <string name="status_paused_body">开关已关闭，边缘热区已移除。重新开启即可恢复返回、桌面和最近任务。</string>
+    <string name="status_paused_bar_hidden">导航按键仍处于隐藏状态，需要 Shizuku 才能恢复显示。</string>
+    <string name="status_working_body">两侧返回，底部桌面和最近任务。</string>
+    <string name="status_working_body_left">左侧返回，底部桌面和最近任务。</string>
+    <string name="status_working_body_right">右侧返回，底部桌面和最近任务。</string>
+    <string name="status_working_body_bottom">底部桌面和最近任务。</string>
+
+    <!-- The one switch behind every gesture, the first row on home. -->
+    <string name="gestures_master_label">使用手势</string>
+    <string name="gestures_master_summary">关闭后将移除边缘热区，并恢复系统导航按键。</string>
+    <string name="action_turn_on">开启</string>
+    <string name="action_fix">修复</string>
+
+    <!-- Kept in the shade while gestures are off. -->
+    <string name="alert_channel_name">手势已关闭</string>
+    <string name="alert_channel_description">当 HyperOS 关闭 HyperGesture 的无障碍权限时发出提醒。</string>
+    <string name="alert_gestures_off_title">手势已关闭</string>
+    <string name="alert_gestures_off_body">HyperGesture 失去了无障碍权限，返回、桌面和最近任务已停止工作。点击此处或使用“开启”以恢复。</string>
+
+    <!-- Setup checklist. -->
+    <string name="section_setup">设置</string>
+    <plurals name="setup_steps_left">
+        <item quantity="other">还剩 %1$d 个必需步骤</item>
+    </plurals>
+    <plurals name="setup_recommended_left">
+        <item quantity="other">还剩 %1$d 个可选步骤</item>
+    </plurals>
+    <string name="setup_tab_shizuku">Shizuku</string>
+    <string name="setup_tab_manual">无 Shizuku</string>
+    <string name="setup_shizuku_intro_hyperos">推荐。自动开启权限，并保持三键导航栏隐藏。</string>
+    <string name="setup_shizuku_intro_generic">推荐。一键自动开启权限。</string>
+    <string name="setup_switch_to_shizuku">切换到 Shizuku</string>
+    <string name="setup_group_required">必需</string>
+    <string name="setup_group_recommended">可选增强</string>
+    <string name="setup_guide_title">引导设置</string>
+    <string name="setup_open_guide_body">分步完成权限、电池设置及可选功能配置。</string>
+    <string name="setup_continue">继续设置</string>
+    <string name="setup_finish_title">完成设置</string>
+    <string name="chip_done">已完成</string>
+    <string name="chip_to_do">待办</string>
+    <string name="chip_check">确认</string>
+    <string name="chip_locked">等待中</string>
+    <string name="chip_unavailable">不可用</string>
+    <string name="chip_incomplete">未完成</string>
+    <string name="action_i_did_it">标记已完成</string>
+    <string name="step_confirmed">你已标记完成</string>
+    <string name="action_undo">撤销</string>
+    <string name="step_waits_on_accessibility">请先开启无障碍权限</string>
+    <string name="step_waits_on_tile">请先添加控制中心磁贴作为应急开关</string>
+    <string name="step_waits_on_manual">请先完成以上步骤</string>
+    <string name="step_shizuku">使用 Shizuku</string>
+    <string name="step_shizuku_not_installed_body">安装 Shizuku 以自动开启权限、隐藏三键导航栏，并在使用银行应用时暂停无障碍服务。</string>
+    <string name="step_shizuku_body">自动开启受限设置和无障碍权限。</string>
+    <string name="step_shizuku_stopped_body">启动 Shizuku 以自动开启权限，或继续手动设置。</string>
+    <string name="step_shizuku_grant_body">授予 Shizuku 权限以自动开启所需权限。</string>
+    <string name="step_shizuku_applying">正在通过 Shizuku 开启权限…</string>
+    <string name="step_shizuku_done">自动设置完成</string>
+    <string name="step_shizuku_failed">自动设置未完成。请重试，或切换到“无 Shizuku”手动完成。</string>
+    <string name="action_continue_without_shizuku">手动设置</string>
+    <string name="action_retry">重试</string>
+    <string name="action_apply">自动开启</string>
+    <string name="action_use_shizuku">使用 Shizuku</string>
+    <string name="step_restricted">允许受限设置</string>
+    <string name="step_restricted_body">在应用信息中点击 ⋮ 并选择“允许受限设置”。否则 Android 会将无障碍开关置灰。</string>
+    <string name="step_accessibility">开启无障碍服务</string>
+    <string name="step_accessibility_body">实现返回、桌面和最近任务边缘滑动所需。</string>
+    <string name="step_accessibility_stopped">开关已开启，但 Android 停止了该服务。请关闭后再重新开启。</string>
+    <string name="step_accessibility_done">已开启并运行</string>
+    <string name="step_battery">电池：无限制</string>
+    <string name="step_battery_body">在应用信息中将省电策略或电池设置为“无限制”。</string>
+    <string name="step_autostart">自启动</string>
+    <string name="step_autostart_body">让 HyperOS 在重启后自动恢复手势。</string>
+    <string name="action_open_autostart">打开自启动</string>
+    <string name="action_open_app_info">打开应用信息</string>
+
+    <!-- First-run walkthrough. -->
+    <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_get_started">开始使用</string>
+    <string name="onboarding_continue">继续</string>
+    <string name="onboarding_done">完成</string>
+    <string name="onboarding_skip_for_now">稍后设置</string>
+    <string name="onboarding_set_up_manually">改为手动设置</string>
+    <string name="onboarding_finish_later">稍后完成</string>
+    <string name="onboarding_step_label">第 %1$d 步，共 %2$d 步</string>
+
+    <string name="onboarding_welcome_title_hyperos">任意桌面，原生手势</string>
+    <string name="onboarding_welcome_body_hyperos">在 HyperOS 上搭配 Nova、Niagara、Lawnchair 或任意桌面使用边缘手势。无需 Root 或电脑。</string>
+    <string name="onboarding_welcome_title_generic">边缘手势</string>
+    <string name="onboarding_welcome_body_generic">两侧返回，底部桌面和最近任务。不读取屏幕，不追踪隐私。</string>
+    <string name="onboarding_key_back">从侧边滑入</string>
+    <string name="onboarding_key_home">向上滑</string>
+    <string name="onboarding_key_recents">上滑并悬停</string>
+    <string name="onboarding_privacy_note">仅响应边缘热区，绝不读取屏幕内容或按键。</string>
+
+    <string name="onboarding_enable_title">开启手势</string>
+    <string name="onboarding_enable_subtitle_manual">开启两项系统开关，让 HyperGesture 识别返回、桌面和最近任务的边缘滑动。</string>
+    <string name="onboarding_enable_subtitle_manual_legacy">开启一项系统开关，让 HyperGesture 识别返回、桌面和最近任务的边缘滑动。</string>
+    <string name="onboarding_enable_subtitle_shizuku">Shizuku 无需打开系统菜单即可自动开启权限。</string>
+    <string name="onboarding_shizuku_state_ready">Shizuku 已就绪</string>
+    <string name="onboarding_shizuku_state_permission">需要授权</string>
+    <string name="onboarding_shizuku_state_stopped">Shizuku 未运行</string>
+    <string name="onboarding_shizuku_will_enable">自动开启</string>
+    <string name="onboarding_enable_card_shizuku_auto">点击下方即可一步开启受限设置和无障碍权限。</string>
+    <string name="onboarding_enable_card_shizuku_grant">允许 Shizuku 访问，以便 HyperGesture 开启所需权限。</string>
+    <string name="onboarding_enable_card_shizuku_start">启动 Shizuku，然后返回此处一键完成设置。</string>
+    <string name="onboarding_enable_running_subtitle">必需权限已启用。</string>
+    <string name="onboarding_enable_running_title">手势已运行</string>
+    <string name="onboarding_enable_running_body">正在前往下一步…</string>
+    <string name="onboarding_enable_running_ready_body">一切已就绪，随时点击“继续”。</string>
+    <string name="onboarding_enable_stopped_title">服务已停止</string>
+    <string name="onboarding_enable_stopped_body">无障碍开关已开启，但 Android 停止了该服务。请打开无障碍设置，将其关闭后再重新开启。</string>
+    <string name="onboarding_enable_failed_title">自动设置未完成</string>
+    <string name="onboarding_enable_failed_body">使用 Shizuku 重试，或在下方手动完成这些步骤。</string>
+    <string name="onboarding_enable_open_accessibility">打开无障碍设置</string>
+    <string name="onboarding_enable_grant_shizuku">允许 Shizuku 访问</string>
+    <string name="onboarding_enable_step_restricted_path">应用信息  ›  ⋮  ›  允许受限设置</string>
+    <string name="onboarding_enable_step_accessibility_path">已下载的应用  ›  HyperGesture  ›  开启</string>
+    <string name="onboarding_no_shizuku_warning_title">多数功能需要 Shizuku</string>
+    <string name="onboarding_no_shizuku_warning_body">没有 Shizuku，多数功能可能无法使用，包括隐藏三键导航栏、重启后保持隐藏、一键设置以及银行应用暂停磁贴。</string>
+    <string name="onboarding_shizuku_sheet_title">推荐：使用 Shizuku 设置</string>
+    <string name="onboarding_shizuku_sheet_body">没有 Shizuku，多数功能可能无法正常工作。它可一键开启受限设置和无障碍权限，在 HyperOS 上隐藏并恢复三键导航栏，并支持一键暂停无障碍服务以配合银行应用。</string>
+    <string name="onboarding_shizuku_download">获取 Shizuku</string>
+    <string name="onboarding_shizuku_close">知道了</string>
+
+    <string name="onboarding_keep_running_title_hyperos">保持手势常驻</string>
+    <string name="onboarding_keep_running_body_hyperos">HyperOS 会积极清理后台应用。这些设置可让手势在夜间和重启后持续运行。</string>
+    <string name="onboarding_keep_running_title_generic">保持手势灵敏</string>
+    <string name="onboarding_keep_running_body_generic">防止 Android 让 HyperGesture 休眠，并可选择在手势停止时接收提醒。</string>
+    <string name="onboarding_notify_title">手势关闭提醒</string>
+    <string name="onboarding_notify_body">如果系统关闭了无障碍权限，显示带有“开启”快捷操作的通知。</string>
+    <string name="onboarding_action_allow">允许</string>
+    <string name="onboarding_action_allowed">已允许</string>
+    <string name="onboarding_action_open">打开</string>
+    <string name="onboarding_action_reopen">再次打开</string>
+    <string name="onboarding_action_marked_done">已完成</string>
+
+    <string name="onboarding_finish_title_ready">已全部就绪</string>
+    <string name="onboarding_finish_title_skipped">最后步骤</string>
+    <string name="onboarding_finish_body_ready">在下方框内试用边缘手势，然后按需添加可选功能。</string>
+    <string name="onboarding_finish_body_skipped">你随时可以从主页继续开启手势。以下是可选增强功能。</string>
+    <string name="onboarding_try_pad_hint">尝试从任意边缘滑动</string>
+    <string name="value_home_label">桌面</string>
+    <string name="value_recents_label">最近任务</string>
+    <string name="onboarding_extras_title">可选增强</string>
+    <string name="onboarding_tile_title">控制中心磁贴</string>
+    <string name="onboarding_tile_body">打开银行应用前一键暂停，并在手势停止时快速恢复。</string>
+    <string name="onboarding_nav_bar_title">隐藏三键导航栏</string>
+    <string name="onboarding_nav_bar_body">准备好应急磁贴后，即可释放底部屏幕空间。</string>
+    <string name="onboarding_nav_bar_body_shizuku">使用 Shizuku 自动隐藏三键导航栏（若受阻则回退到系统设置）。</string>
+    <string name="onboarding_nav_bar_safety_hint">请先添加控制中心磁贴，确保随时能快速恢复。</string>
+    <string name="onboarding_recovery_title">永久隐藏三键导航栏</string>
+    <string name="onboarding_recovery_body">重启或切换桌面后自动重新隐藏三键导航栏。使用 Shizuku。</string>
+    <string name="onboarding_recovery_hint_setup">请先完成无障碍、自启动和电池设置以激活。</string>
+    <string name="onboarding_recovery_hint_unavailable">启动 Shizuku 以自动保持导航栏隐藏。</string>
+    <string name="onboarding_recovery_hint_active">已启用，正在保持三键导航栏隐藏。</string>
+    <string name="onboarding_optional_badge">可选</string>
+
+    <!-- Capability 2: the HyperOS navigation integration. -->
+    <string name="step_navigation_bar">隐藏导航栏</string>
+    <string name="step_navigation_bar_body">释放底部屏幕空间。无论是否隐藏，手势都可正常使用。</string>
+    <string name="step_navigation_bar_done">已隐藏</string>
+    <string name="status_navigation_unavailable_body">此设备不提供供应用修改导航栏的方式，但手势仍可正常使用。</string>
+    <string name="action_hide_navigation_bar">隐藏导航栏</string>
+    <string name="action_hiding_navigation_bar">正在隐藏…</string>
+    <string name="action_open_navigation_settings">打开导航设置</string>
+    <string name="outcome_applied">已通过 Shizuku 隐藏导航栏。</string>
+    <string name="outcome_launched">已打开导航设置，请选择全面屏手势以隐藏导航栏。</string>
+    <string name="outcome_launched_fallback">Shizuku 无法自动隐藏导航栏，已改为打开导航设置。</string>
+    <string name="outcome_hide_bar_setup_incomplete">请先完成无障碍、自启动和电池设置，确保始终有办法恢复。</string>
+    <string name="outcome_unsupported">此设备不支持。这是系统限制，并非 HyperGesture 的问题。</string>
+    <string name="outcome_failed">无法打开该页面：%1$s</string>
+
+    <string name="recovery_title">导航设置恢复（Shizuku）</string>
+    <string name="recovery_status_disabled">已关闭。当前导航设置保持不变。</string>
+    <string name="recovery_status_unavailable">Shizuku 未运行或不可用。请启动后返回 HyperGesture。</string>
+    <string name="recovery_status_permission">缺少 Shizuku 权限。请在 Shizuku 中授权给 HyperGesture。</string>
+    <string name="recovery_status_verified">已启用。已验证处于手势模式。</string>
+    <string name="recovery_status_command_failed">无法执行修复。请确认 Shizuku 正在运行且已授权。</string>
+    <string name="recovery_status_not_verified">已执行修复，但未能在此系统版本上验证手势模式。</string>
+    <string name="recovery_status_gestures_off">已暂停。手势已关闭，因此保留导航按键。</string>
+    <string name="recovery_status_setup_incomplete">已暂停。请先完成无障碍、自启动和电池设置。</string>
+
+    <!-- Control Center tile. -->
+    <string name="step_tile">控制中心磁贴</string>
+    <string name="step_tile_body">手势停止时的应急开关，也是银行应用的一键暂停开关</string>
+    <string name="step_tile_done">已在控制中心</string>
+    <string name="action_add_tile">添加</string>
+    <string name="tile_add_added">已将磁贴添加到控制中心。</string>
+    <string name="tile_add_already">磁贴已在控制中心。</string>
+    <string name="tile_add_dismissed">未添加磁贴。请再次点击“添加”，或在编辑控制中心时手动添加。</string>
+    <string name="tile_add_refused">此设备拒绝添加磁贴（代码 %1$d）。请在编辑控制中心时手动添加。</string>
+    <string name="tile_add_failed">无法请求添加磁贴：%1$s。请在编辑控制中心时手动添加。</string>
+    <string name="tile_add_unsupported">此 Android 版本不支持直接添加磁贴。请在编辑控制中心时手动添加。</string>
+
+    <!-- Home. -->
+    <string name="section_features">功能</string>
+    <string name="section_more">更多</string>
+    <string name="feature_on">开</string>
+    <string name="feature_off">关</string>
+    <string name="feature_needs_usage_access">需要“使用情况访问权限”</string>
+    <string name="feature_needs_assistant">需要将 Google 设为助理</string>
+    <string name="action_navigate_up">返回</string>
+
+    <!-- App switching. -->
+    <string name="section_app_switch">应用切换</string>
+    <string name="label_app_switch">使用应用切换</string>
+    <string name="section_app_switch_body">沿底部边缘左右滑动，在最近应用之间切换。</string>
+    <string name="label_usage_access">使用情况访问权限</string>
+    <string name="label_usage_access_granted">已授权</string>
+    <string name="label_usage_access_missing">切换应用所需</string>
+    <string name="action_grant_usage_access">授权</string>
+    <string name="section_needs">所需权限</string>
+    <string name="section_timing">触发时间</string>
+    <string name="section_gestures_it_adds">新增手势</string>
+    <string name="label_last_problem">最近问题</string>
+
+    <!-- Circle to Search. -->
+    <string name="section_circle_to_search">Circle to Search</string>
+    <string name="label_circle_to_search">使用 Circle to Search</string>
+    <string name="section_circle_to_search_body">与系统手势条一样，按住底部边缘中间位置不动即可触发。</string>
+    <string name="label_circle_to_search_system_timing">使用系统延迟</string>
+    <string name="label_circle_to_search_hold">长按时间</string>
+    <string name="label_assistant">Google 助理</string>
+    <string name="assistant_google">已设置</string>
+    <string name="assistant_other">未设置</string>
+    <string name="label_circle_to_search_assistant">需要将 Google 设为默认数字助理应用。</string>
+    <string name="action_open_assistant_settings">助理设置</string>
+    <string name="toast_circle_to_search_failed">Circle to Search 未能启动。请确认 Google 已设为默认数字助理应用。</string>
+
+    <!-- Gesture settings. -->
+    <string name="section_gestures">手势设置</string>
+    <string name="gesture_settings_summary">边缘 %1$d dp，侧滑 %2$d dp，底滑 %3$d dp</string>
+    <string name="gestures_title">你的手势</string>
+    <string name="gesture_back_name">返回</string>
+    <string name="gesture_back_how">从任意一侧向内滑动</string>
+    <string name="gesture_back_left_how">从左侧向内滑动</string>
+    <string name="gesture_back_right_how">从右侧向内滑动</string>
+    <string name="gesture_home_recents_name">桌面与最近任务</string>
+    <string name="gesture_home_recents_how">从底部上滑，或上滑并悬停</string>
+    <string name="gesture_switch_apps_name">上一个与下一个应用</string>
+    <string name="gesture_switch_apps_how">沿底部边缘向右或向左滑动</string>
+    <string name="gesture_previous_app_name">上一个应用</string>
+    <string name="gesture_previous_app_how">沿底部边缘向右滑动</string>
+    <string name="gesture_next_app_name">下一个应用</string>
+    <string name="gesture_next_app_how">沿底部边缘向左滑动</string>
+    <string name="gesture_circle_to_search_name">Circle to Search</string>
+    <string name="gesture_circle_to_search_how">按住底部边缘中间位置不动</string>
+    <string name="section_edges">边缘</string>
+    <string name="label_edge_width">边缘宽度</string>
+    <string name="label_left_edge_back">左侧边缘</string>
+    <string name="label_right_edge_back">右侧边缘</string>
+    <string name="label_landscape_confirm">横屏防误触</string>
+    <string name="label_landscape_confirm_body">横屏应用中上滑两次才会退出</string>
+    <string name="section_distance_and_timing">距离与时间</string>
+    <string name="label_side_distance">侧边滑动距离</string>
+    <string name="label_bottom_distance">底部滑动距离</string>
+    <string name="label_recents_hold">最近任务悬停时间</string>
+    <string name="label_maximum_duration">开始滑动时限</string>
+    <string name="section_feedback">反馈</string>
+    <string name="label_haptics">振动</string>
+    <string name="value_dp">%1$d dp</string>
+    <string name="value_ms">%1$d ms</string>
+    <string name="action_reset_defaults">恢复默认设置</string>
+    <string name="snackbar_reset">手势设置已重置</string>
+
+    <!-- Update check. -->
+    <string name="update_switch">检查更新</string>
+    <string name="update_switch_body">打开应用时，每天最多向 GitHub 查询一次最新版本。</string>
+    <string name="section_updates">更新</string>
+    <string name="update_summary_up_to_date">已是最新</string>
+    <string name="update_summary_available">有可用更新（%1$s）</string>
+    <string name="update_summary_checking">正在检查…</string>
+    <string name="update_summary_no_network">无网络连接</string>
+    <string name="update_summary_rate_limited">GitHub 限制了请求</string>
+    <string name="update_summary_http_error">GitHub 返回 HTTP %1$d</string>
+    <string name="update_summary_bad_response">无法解析 GitHub 返回内容</string>
+    <string name="update_summary_no_apk">%1$s 暂无 APK</string>
+    <string name="update_summary_nothing_published">暂无发布版本</string>
+    <string name="update_summary_unreadable_version">无法比较版本</string>
+    <string name="update_status">最新版本</string>
+    <string name="update_not_checked">尚未检查</string>
+    <string name="update_check_now">立即检查</string>
+    <string name="update_download_install">下载并安装</string>
+    <string name="update_allow_installs">允许安装</string>
+    <string name="update_last_checked">上次检查：%1$s</string>
+    <string name="update_checking">正在向 GitHub 查询最新版本…</string>
+    <string name="update_up_to_date">已是最新。当前版本 %1$s，最新版本 %2$s。</string>
+    <string name="update_available">%1$s 已可用。当前版本 %2$s。</string>
+    <string name="update_no_apk">版本 %1$s 未附带 APK，暂时无法安装。</string>
+    <string name="update_nothing_published">GitHub 上尚未发布任何版本。</string>
+    <string name="update_unreadable_version">无法比较版本，因为 %1$s 不是有效的版本号。</string>
+    <string name="update_no_network">无法连接 GitHub（%1$s）。请检查网络后重试。</string>
+    <string name="update_rate_limited">GitHub 正在限制来自当前网络的请求，请稍后重试。</string>
+    <string name="update_rate_limited_until">GitHub 正在限制来自当前网络的请求，请在 %1$s 后重试。</string>
+    <string name="update_http_error">GitHub 返回了 HTTP %1$d，请稍后重试。</string>
+    <string name="update_bad_response">GitHub 返回了应用无法解析的内容（%1$s）。</string>
+    <string name="update_downloading">正在下载 %1$s…</string>
+    <string name="update_permission_needed">HyperGesture 需要你的许可才能安装更新。允许后返回此处，下载将自动开始。</string>
+    <string name="update_confirming">请在系统提示中确认更新。</string>
+    <string name="update_checksum_mismatch">下载文件与 GitHub 公布的校验和不匹配，已删除且未进行安装。</string>
+    <string name="update_blocked_host">下载被重定向至 %1$s（非 GitHub 域名），已停止。</string>
+    <string name="update_download_failed">下载失败（%1$s），请重试。</string>
+    <string name="update_install_failed">更新安装失败（%1$s）。</string>
+    <string name="update_signature_conflict">Android 拒绝了此更新，因为其签名密钥与当前版本不同（%1$s）。</string>
+    <string name="update_declined">已在系统提示中取消更新，当前版本保持不变。</string>
+    <string name="update_installed">更新已安装。</string>
+    <string name="update_obtainium_section">自动更新</string>
+    <string name="update_obtainium_title">使用 Obtainium</string>
+    <string name="update_obtainium_body">直接在 Obtainium 中添加此仓库以获取自动后台更新，或复制下方 URL。</string>
+    <string name="update_obtainium_add">添加到 Obtainium</string>
+    <string name="action_copy_url">复制 URL</string>
+    <string name="update_obtainium_get">获取 Obtainium</string>
+    <string name="snackbar_repo_url_copied">已复制仓库 URL</string>
+    <string name="snackbar_obtainium_not_installed">未安装 Obtainium。已复制仓库 URL。</string>
+
+    <!-- Troubleshooting. -->
+    <string name="section_troubleshooting">故障排查</string>
+    <string name="section_known_fixes">常见解决方案</string>
+    <string name="fix_stopped_title">更新后手势停止工作</string>
+    <string name="fix_stopped_body">将服务关闭后再重新开启</string>
+    <string name="fix_restart_overlays_title">重启手势浮层</string>
+    <string name="fix_restart_overlays_body">如果手势无响应，重新挂载边缘热区</string>
+    <string name="fix_greyed_out_title">开关呈灰色</string>
+    <string name="fix_greyed_out_body">允许受限设置</string>
+    <string name="fix_banking_title">银行应用拦截支付</string>
+    <string name="fix_banking_body">付款前使用控制中心磁贴停用手势。配合 Shizuku 时，这还会关闭无障碍服务，并在下次点击时恢复。</string>
+    <string name="fix_service_stopped_title">无障碍服务已停止</string>
+    <string name="fix_service_stopped_body">HyperOS 停止了后台服务。请在无障碍设置中将开关关闭后再开启。</string>
+    <string name="fix_usage_access_title">需要“使用情况访问权限”</string>
+    <string name="fix_usage_access_body">应用切换需要“使用情况访问权限”以识别上一个应用。</string>
+    <string name="fix_assistant_title">助理配置问题</string>
+    <string name="fix_assistant_body">Circle to Search 需要将 Google 设为默认数字助理。</string>
+    <string name="fix_shizuku_permission_title">需要 Shizuku 权限</string>
+    <string name="fix_shizuku_permission_body">授予权限以允许 HyperGesture 恢复手势导航。</string>
+    <string name="fix_shizuku_unavailable_title">Shizuku 不可用</string>
+    <string name="fix_shizuku_unavailable_body">启动 Shizuku 或打开该应用以检查其状态。</string>
+    <string name="action_open">打开</string>
+    <string name="action_restart">重启</string>
+    <string name="action_grant">授权</string>
+    <string name="action_open_shizuku">打开 Shizuku</string>
+    <string name="action_clear_failures">清除日志</string>
+    <string name="action_copy_report">复制报告</string>
+    <string name="snackbar_failure_log_cleared">已清除故障日志</string>
+    <string name="snackbar_report_copied">已将诊断报告复制到剪贴板</string>
+    <string name="warn_overlays_frozen_title">手势浮层无响应</string>
+    <string name="warn_overlays_frozen_body">服务正在运行，但边缘热区未激活或无法触摸。请立即重启。</string>
+    <string name="snackbar_overlays_restarted">已重启手势浮层</string>
+    <string name="snackbar_service_not_running">无障碍服务未运行</string>
+    <string name="section_this_device">本设备</string>
+    <string name="section_last_problems">最近问题</string>
+    <string name="action_refresh_diagnostics">刷新</string>
+    <string name="diag_android_version">Android 版本</string>
+    <string name="diag_device">设备</string>
+    <string name="diag_hyperos">HyperOS / MIUI 版本</string>
+    <string name="diag_navigation_mode">导航模式</string>
+    <string name="diag_service_enabled">服务已启用</string>
+    <string name="diag_service_bound">服务已绑定</string>
+    <string name="diag_service_running">服务正在运行</string>
+    <string name="diag_overlays_active">手势浮层已激活</string>
+    <string name="diag_failed_overlay_edges">失效浮层边缘</string>
+    <string name="diag_integration">导航集成</string>
+    <string name="diag_last_failure">上次故障</string>
+    <string name="label_last_app_switch_failure">上次应用切换问题</string>
+    <string name="diag_last_circle_to_search_failure">上次 Circle to Search 问题</string>
+    <string name="diag_recorded_failure">已记录故障</string>
+    <string name="diag_none">无</string>
+    <string name="diag_unknown">未知</string>
+    <string name="value_yes">是</string>
+    <string name="value_no">否</string>
+    <string name="value_android_version">%1$s（API %2$d）</string>
+    <string name="value_navigation_gestural">手势</string>
+    <string name="value_navigation_buttons">按键</string>
+    <string name="integration_hyperos">HyperOS</string>
+    <string name="integration_generic">通用 Android</string>
+    <string name="diag_local_only">此处所有信息仅保留在你的设备上。</string>
+
+    <!-- About. -->
+    <string name="section_about">关于</string>
+    <string name="about_version">版本</string>
+    <string name="about_version_summary">版本 %1$s</string>
+    <string name="diag_license">许可证</string>
+    <string name="section_credits">致谢</string>
+    <string name="credit_victor_body">Circle to Search、控制中心磁贴</string>
+    <string name="credit_cts_body">Circle to Search 启动方式</string>
+</resources>

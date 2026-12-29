@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copyright (C) 2026  Henrique Almeida <me@h3nc4.com>
+  Copyright (C) 2026  Victor Eduardo (@victoresidoro)
+
+  This file is part of HyperGesture.
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+-->
+<resources>
+    <string name="app_name">HyperGesture</string>
+
+    <!-- Shown by the system in the accessibility settings list. -->
+    <string name="accessibility_service_description">Reconhece gestos nas bordas da tela e executa Voltar, Início e Recentes. O serviço é apenas para navegação: não lê o conteúdo da tela nem o que você digita, nem envia nada para fora do dispositivo. O app só acessa o GitHub se você ativar a verificação de atualizações.</string>
+    <string name="accessibility_service_summary">Navegação por gestos nas bordas</string>
+
+    <!-- Status, the first thing on home. The tile reuses the two short ones. -->
+    <string name="status_active">Ativo</string>
+    <string name="status_inactive">Parado</string>
+    <string name="status_off">Gestos desativados</string>
+    <string name="status_off_body">O acesso de acessibilidade está desativado, então os gestos nas bordas ainda não estão ativos.</string>
+    <string name="status_restricted_hint">Botão esmaecido? Permita primeiro as configurações restritas em Informações do app.</string>
+    <string name="status_stopped">Gestos parados</string>
+    <string name="status_stopped_body">O botão está ativado, mas o serviço não está em execução. Desative e ative novamente.</string>
+    <string name="status_working">Gestos ativados</string>
+    <string name="status_paused">Gestos pausados</string>
+    <string name="status_paused_body">O botão está desativado, então as faixas laterais foram removidas. Ative novamente para voltar a usar Voltar, Início e Recentes.</string>
+    <string name="status_paused_bar_hidden">Os botões de navegação continuam ocultos e o Shizuku é necessário para exibi-los novamente.</string>
+    <string name="status_working_body">Voltar pelas laterais; Início e Recentes pela parte inferior.</string>
+    <string name="status_working_body_left">Voltar pela lateral esquerda; Início e Recentes pela parte inferior.</string>
+    <string name="status_working_body_right">Voltar pela lateral direita; Início e Recentes pela parte inferior.</string>
+    <string name="status_working_body_bottom">Início e Recentes pela parte inferior.</string>
+
+    <!-- The one switch behind every gesture, the first row on home. -->
+    <string name="gestures_master_label">Usar gestos</string>
+    <string name="gestures_master_summary">Desativar remove as faixas das bordas e devolve os botões de navegação.</string>
+    <string name="action_turn_on">Ativar</string>
+    <string name="action_fix">Corrigir</string>
+
+    <!-- Kept in the shade while gestures are off. -->
+    <string name="alert_channel_name">Gestos desativados</string>
+    <string name="alert_channel_description">Avisa quando o HyperOS desativa o acesso de acessibilidade do HyperGesture.</string>
+    <string name="alert_gestures_off_title">Gestos desativados</string>
+    <string name="alert_gestures_off_body">O HyperGesture perdeu o acesso de acessibilidade e Voltar, Início e Recentes pararam de funcionar. Toque aqui ou use Ativar para restaurá-los.</string>
+
+    <!-- Setup checklist. -->
+    <string name="section_setup">Configuração</string>
+    <plurals name="setup_steps_left">
+        <item quantity="one">Falta %1$d etapa obrigatória</item>
+        <item quantity="many">Faltam %1$d etapas obrigatórias</item>
+        <item quantity="other">Faltam %1$d etapas obrigatórias</item>
+    </plurals>
+    <plurals name="setup_recommended_left">
+        <item quantity="one">Falta %1$d etapa opcional</item>
+        <item quantity="many">Faltam %1$d etapas opcionais</item>
+        <item quantity="other">Faltam %1$d etapas opcionais</item>
+    </plurals>
+    <string name="setup_tab_shizuku">Shizuku</string>
+    <string name="setup_tab_manual">Sem Shizuku</string>
+    <string name="setup_shizuku_intro_hyperos">Recomendado. Ativa permissões automaticamente e mantém a barra de 3 botões oculta.</string>
+    <string name="setup_shizuku_intro_generic">Recomendado. Ativa permissões automaticamente com um toque.</string>
+    <string name="setup_switch_to_shizuku">Mudar para Shizuku</string>
+    <string name="setup_group_required">Obrigatório</string>
+    <string name="setup_group_recommended">Extras opcionais</string>
+    <string name="setup_guide_title">Configuração guiada</string>
+    <string name="setup_open_guide_body">Configure permissões, bateria e extras passo a passo.</string>
+    <string name="setup_continue">Continuar configuração</string>
+    <string name="setup_finish_title">Concluir configuração</string>
+    <string name="chip_done">Concluído</string>
+    <string name="chip_to_do">Pendente</string>
+    <string name="chip_check">Confirmar</string>
+    <string name="chip_locked">Aguardando</string>
+    <string name="chip_unavailable">Indisponível</string>
+    <string name="chip_incomplete">Incompleto</string>
+    <string name="action_i_did_it">Marcar concluído</string>
+    <string name="step_confirmed">Marcado como concluído por você</string>
+    <string name="action_undo">Desfazer</string>
+    <string name="step_waits_on_accessibility">Ative a acessibilidade primeiro</string>
+    <string name="step_waits_on_tile">Adicione o atalho primeiro como botão de segurança</string>
+    <string name="step_waits_on_manual">Conclua as etapas acima primeiro</string>
+    <string name="step_shizuku">Usar Shizuku</string>
+    <string name="step_shizuku_not_installed_body">Instale o Shizuku para ativar permissões automaticamente, ocultar a barra de 3 botões e pausar a acessibilidade em apps de banco.</string>
+    <string name="step_shizuku_body">Ativa automaticamente as configurações restritas e a acessibilidade.</string>
+    <string name="step_shizuku_stopped_body">Inicie o Shizuku para ativar permissões automaticamente ou continue manualmente.</string>
+    <string name="step_shizuku_grant_body">Conceda permissão ao Shizuku para ativar as permissões automaticamente.</string>
+    <string name="step_shizuku_applying">Ativando permissões com o Shizuku…</string>
+    <string name="step_shizuku_done">Configuração automática concluída</string>
+    <string name="step_shizuku_failed">A configuração automática não foi concluída. Tente novamente ou mude para Sem Shizuku para fazer manualmente.</string>
+    <string name="action_continue_without_shizuku">Configurar manualmente</string>
+    <string name="action_retry">Tentar novamente</string>
+    <string name="action_apply">Ativar automaticamente</string>
+    <string name="action_use_shizuku">Usar Shizuku</string>
+    <string name="step_restricted">Permitir configurações restritas</string>
+    <string name="step_restricted_body">Em Informações do app, toque em ⋮ e escolha Permitir configurações restritas. Até lá, o Android mantém a Acessibilidade esmaecida.</string>
+    <string name="step_accessibility">Ativar acessibilidade</string>
+    <string name="step_accessibility_body">Necessário para os gestos de borda de Voltar, Início e Recentes.</string>
+    <string name="step_accessibility_stopped">O botão está ativado, mas o Android parou o serviço. Desative e ative novamente.</string>
+    <string name="step_accessibility_done">Ativado e em execução</string>
+    <string name="step_battery">Bateria: sem restrições</string>
+    <string name="step_battery_body">Defina Economia de bateria ou Bateria como Sem restrições em Informações do app.</string>
+    <string name="step_autostart">Início automático</string>
+    <string name="step_autostart_body">Permite que o HyperOS inicie os gestos novamente após reiniciar.</string>
+    <string name="action_open_autostart">Abrir Início automático</string>
+    <string name="action_open_app_info">Abrir Informações do app</string>
+
+    <!-- First-run walkthrough. -->
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_get_started">Começar</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_done">Concluído</string>
+    <string name="onboarding_skip_for_now">Fazer depois</string>
+    <string name="onboarding_set_up_manually">Configurar manualmente</string>
+    <string name="onboarding_finish_later">Terminar depois</string>
+    <string name="onboarding_step_label">Etapa %1$d de %2$d</string>
+
+    <string name="onboarding_welcome_title_hyperos">Gestos em qualquer launcher</string>
+    <string name="onboarding_welcome_body_hyperos">Gestos nas bordas no HyperOS com Nova, Niagara, Lawnchair ou qualquer launcher. Sem root nem computador.</string>
+    <string name="onboarding_welcome_title_generic">Gestos nas bordas</string>
+    <string name="onboarding_welcome_body_generic">Voltar pelas laterais; Início e Recentes pela parte inferior. Sem leitura de tela nem rastreamento.</string>
+    <string name="onboarding_key_back">Deslize na lateral</string>
+    <string name="onboarding_key_home">Deslize para cima</string>
+    <string name="onboarding_key_recents">Deslize e segure</string>
+    <string name="onboarding_privacy_note">Apenas faixas nas bordas — nunca lê o conteúdo da tela nem o que você digita.</string>
+
+    <string name="onboarding_enable_title">Ativar gestos</string>
+    <string name="onboarding_enable_subtitle_manual">Duas opções do sistema permitem ao HyperGesture detectar gestos nas bordas para Voltar, Início e Recentes.</string>
+    <string name="onboarding_enable_subtitle_manual_legacy">Uma opção do sistema permite ao HyperGesture detectar gestos nas bordas para Voltar, Início e Recentes.</string>
+    <string name="onboarding_enable_subtitle_shizuku">O Shizuku pode ativar permissões sem abrir menus do sistema.</string>
+    <string name="onboarding_shizuku_state_ready">Shizuku pronto</string>
+    <string name="onboarding_shizuku_state_permission">Permissão necessária</string>
+    <string name="onboarding_shizuku_state_stopped">Shizuku parado</string>
+    <string name="onboarding_shizuku_will_enable">Ativado automaticamente</string>
+    <string name="onboarding_enable_card_shizuku_auto">Toque abaixo para ativar configurações restritas e acessibilidade em uma única etapa.</string>
+    <string name="onboarding_enable_card_shizuku_grant">Permita o acesso ao Shizuku para que o HyperGesture ative suas permissões.</string>
+    <string name="onboarding_enable_card_shizuku_start">Inicie o Shizuku e volte aqui para configurar com um toque.</string>
+    <string name="onboarding_enable_running_subtitle">As permissões necessárias estão ativas.</string>
+    <string name="onboarding_enable_running_title">Gestos ativos</string>
+    <string name="onboarding_enable_running_body">Avançando para a próxima etapa…</string>
+    <string name="onboarding_enable_running_ready_body">Tudo está funcionando. Toque em Continuar quando quiser.</string>
+    <string name="onboarding_enable_stopped_title">Serviço parado</string>
+    <string name="onboarding_enable_stopped_body">O botão de Acessibilidade está ativado, mas o Android parou o serviço. Abra Acessibilidade, desative e ative novamente.</string>
+    <string name="onboarding_enable_failed_title">A configuração automática não terminou</string>
+    <string name="onboarding_enable_failed_body">Tente novamente com o Shizuku ou conclua estas etapas manualmente abaixo.</string>
+    <string name="onboarding_enable_open_accessibility">Abrir Acessibilidade</string>
+    <string name="onboarding_enable_grant_shizuku">Permitir acesso ao Shizuku</string>
+    <string name="onboarding_enable_step_restricted_path">Informações do app  ›  ⋮  ›  Permitir configurações restritas</string>
+    <string name="onboarding_enable_step_accessibility_path">Apps baixados  ›  HyperGesture  ›  Ativado</string>
+    <string name="onboarding_no_shizuku_warning_title">A maioria dos recursos precisa do Shizuku</string>
+    <string name="onboarding_no_shizuku_warning_body">Sem o Shizuku, vários recursos podem não funcionar — como ocultar a barra de 3 botões, mantê-la oculta após reiniciar, configuração em um toque e o atalho de pausa para apps de banco.</string>
+    <string name="onboarding_shizuku_sheet_title">Recomendado: configurar com Shizuku</string>
+    <string name="onboarding_shizuku_sheet_body">A maioria dos recursos pode não funcionar bem sem o Shizuku. Ele ativa configurações restritas e acessibilidade com um toque, oculta e recupera a barra de 3 botões no HyperOS e permite pausar a acessibilidade em apps de banco.</string>
+    <string name="onboarding_shizuku_download">Obter Shizuku</string>
+    <string name="onboarding_shizuku_close">Entendi</string>
+
+    <string name="onboarding_keep_running_title_hyperos">Manter gestos ativos</string>
+    <string name="onboarding_keep_running_body_hyperos">O HyperOS fecha apps em segundo plano com frequência. Estas configurações mantêm os gestos ativos durante a noite e após reiniciar.</string>
+    <string name="onboarding_keep_running_title_generic">Manter gestos responsivos</string>
+    <string name="onboarding_keep_running_body_generic">Evita que o Android suspenda o HyperGesture e, se quiser, permite alertas caso os gestos parem.</string>
+    <string name="onboarding_notify_title">Alerta de gestos desativados</string>
+    <string name="onboarding_notify_body">Mostra uma notificação com um atalho Ativar se o sistema desativar a acessibilidade.</string>
+    <string name="onboarding_action_allow">Permitir</string>
+    <string name="onboarding_action_allowed">Permitido</string>
+    <string name="onboarding_action_open">Abrir</string>
+    <string name="onboarding_action_reopen">Abrir novamente</string>
+    <string name="onboarding_action_marked_done">Concluído</string>
+
+    <string name="onboarding_finish_title_ready">Tudo pronto</string>
+    <string name="onboarding_finish_title_skipped">Ajustes finais</string>
+    <string name="onboarding_finish_body_ready">Teste os gestos nas bordas dentro da área abaixo e depois adicione os extras que quiser.</string>
+    <string name="onboarding_finish_body_skipped">Você pode terminar de ativar os gestos quando quiser pela tela Início. Aqui estão os extras opcionais.</string>
+    <string name="onboarding_try_pad_hint">Tente deslizar de qualquer borda</string>
+    <string name="value_home_label">Início</string>
+    <string name="value_recents_label">Recentes</string>
+    <string name="onboarding_extras_title">Extras opcionais</string>
+    <string name="onboarding_tile_title">Atalho na Central de controle</string>
+    <string name="onboarding_tile_body">Pausa em um toque antes de abrir apps de banco e retorno rápido se os gestos pararem.</string>
+    <string name="onboarding_nav_bar_title">Ocultar barra de 3 botões</string>
+    <string name="onboarding_nav_bar_body">Recupere o espaço inferior da tela quando seu atalho de segurança estiver pronto.</string>
+    <string name="onboarding_nav_bar_body_shizuku">Oculta a barra de 3 botões automaticamente usando o Shizuku (abre as Configurações se bloqueado).</string>
+    <string name="onboarding_nav_bar_safety_hint">Adicione primeiro o atalho na Central de controle para ter sempre um retorno rápido.</string>
+    <string name="onboarding_recovery_title">Ocultar a barra de 3 botões permanentemente</string>
+    <string name="onboarding_recovery_body">Oculta novamente a barra automaticamente após reiniciar ou trocar de launcher. Usa o Shizuku.</string>
+    <string name="onboarding_recovery_hint_setup">Conclua Acessibilidade, Início automático e Bateria para ativar.</string>
+    <string name="onboarding_recovery_hint_unavailable">Inicie o Shizuku para manter a barra oculta automaticamente.</string>
+    <string name="onboarding_recovery_hint_active">Ativo — mantendo a barra de 3 botões oculta.</string>
+    <string name="onboarding_optional_badge">Opcional</string>
+
+    <!-- Capability 2: the HyperOS navigation integration. -->
+    <string name="step_navigation_bar">Ocultar barra de navegação</string>
+    <string name="step_navigation_bar_body">Recupera o espaço na tela. Os gestos funcionam de qualquer forma.</string>
+    <string name="step_navigation_bar_done">Oculta</string>
+    <string name="status_navigation_unavailable_body">Este dispositivo não permite que um app altere a barra de navegação. Seus gestos funcionam mesmo assim.</string>
+    <string name="action_hide_navigation_bar">Ocultar barra</string>
+    <string name="action_hiding_navigation_bar">Ocultando…</string>
+    <string name="action_open_navigation_settings">Abrir ajustes de navegação</string>
+    <string name="outcome_applied">Barra de navegação ocultada com o Shizuku.</string>
+    <string name="outcome_launched">Ajustes de navegação abertos. Escolha navegação por gestos para ocultar a barra.</string>
+    <string name="outcome_launched_fallback">O Shizuku não conseguiu ocultar a barra automaticamente. Os ajustes de navegação foram abertos.</string>
+    <string name="outcome_hide_bar_setup_incomplete">Conclua Acessibilidade, Início automático e Bateria primeiro para ter sempre como voltar.</string>
+    <string name="outcome_unsupported">Sem suporte neste dispositivo. É uma restrição do sistema, não um problema do HyperGesture.</string>
+    <string name="outcome_failed">Não foi possível abrir a tela: %1$s</string>
+
+    <string name="recovery_title">Recuperação de navegação (Shizuku)</string>
+    <string name="recovery_status_disabled">Desativada. As configurações de navegação atuais não são alteradas.</string>
+    <string name="recovery_status_unavailable">O Shizuku está parado ou indisponível. Inicie-o e volte para o HyperGesture.</string>
+    <string name="recovery_status_permission">Falta permissão do Shizuku. Conceda ao HyperGesture dentro do Shizuku.</string>
+    <string name="recovery_status_verified">Ativa. Modo por gestos verificado.</string>
+    <string name="recovery_status_command_failed">Não foi possível executar o reparo. Verifique se o Shizuku está em execução e autorizado.</string>
+    <string name="recovery_status_not_verified">O reparo foi executado, mas não foi possível verificar o modo por gestos nesta versão.</string>
+    <string name="recovery_status_gestures_off">Pausada. Os gestos estão desativados, então os botões de navegação são mantidos.</string>
+    <string name="recovery_status_setup_incomplete">Pausada. Conclua Acessibilidade, Início automático e Bateria primeiro.</string>
+
+    <!-- Control Center tile. -->
+    <string name="step_tile">Atalho na Central de controle</string>
+    <string name="step_tile_body">Seu retorno rápido se os gestos pararem ou pausa em um toque para apps de banco</string>
+    <string name="step_tile_done">Na Central de controle</string>
+    <string name="action_add_tile">Adicionar</string>
+    <string name="tile_add_added">Atalho adicionado à Central de controle.</string>
+    <string name="tile_add_already">O atalho já está na Central de controle.</string>
+    <string name="tile_add_dismissed">O atalho não foi adicionado. Toque em Adicionar novamente ou inclua editando a Central de controle.</string>
+    <string name="tile_add_refused">Este dispositivo recusou adicionar o atalho (código %1$d). Inclua editando a Central de controle.</string>
+    <string name="tile_add_failed">Não foi possível pedir para adicionar o atalho: %1$s. Inclua editando a Central de controle.</string>
+    <string name="tile_add_unsupported">Esta versão do Android não suporta adicionar o atalho diretamente. Inclua editando a Central de controle.</string>
+
+    <!-- Home. -->
+    <string name="section_features">Recursos</string>
+    <string name="section_more">Mais</string>
+    <string name="feature_on">Ativado</string>
+    <string name="feature_off">Desativado</string>
+    <string name="feature_needs_usage_access">Precisa de acesso de uso</string>
+    <string name="feature_needs_assistant">Precisa do Google como assistente</string>
+    <string name="action_navigate_up">Voltar</string>
+
+    <!-- App switching. -->
+    <string name="section_app_switch">Troca de apps</string>
+    <string name="label_app_switch">Usar troca de apps</string>
+    <string name="section_app_switch_body">Deslize para os lados na borda inferior para alternar entre apps recentes.</string>
+    <string name="label_usage_access">Acesso de uso</string>
+    <string name="label_usage_access_granted">Concedido</string>
+    <string name="label_usage_access_missing">Necessário para trocar de app</string>
+    <string name="action_grant_usage_access">Conceder</string>
+    <string name="section_needs">Requisitos</string>
+    <string name="section_timing">Tempo</string>
+    <string name="section_gestures_it_adds">Gestos adicionados</string>
+    <string name="label_last_problem">Último problema</string>
+
+    <!-- Circle to Search. -->
+    <string name="section_circle_to_search">Circle to Search</string>
+    <string name="label_circle_to_search">Usar Circle to Search</string>
+    <string name="section_circle_to_search_body">Segure parado no meio da borda inferior, como na barra de gestos do sistema.</string>
+    <string name="label_circle_to_search_system_timing">Usar atraso do sistema</string>
+    <string name="label_circle_to_search_hold">Tempo de espera</string>
+    <string name="label_assistant">Google como assistente</string>
+    <string name="assistant_google">Definido</string>
+    <string name="assistant_other">Não definido</string>
+    <string name="label_circle_to_search_assistant">Precisa do Google como app de assistente digital padrão.</string>
+    <string name="action_open_assistant_settings">Ajustes do assistente</string>
+    <string name="toast_circle_to_search_failed">O Circle to Search não iniciou. Verifique se o Google é o assistente digital padrão.</string>
+
+    <!-- Gesture settings. -->
+    <string name="section_gestures">Configurações de gestos</string>
+    <string name="gesture_settings_summary">Borda %1$d dp, lateral %2$d dp, inferior %3$d dp</string>
+    <string name="gestures_title">Seus gestos</string>
+    <string name="gesture_back_name">Voltar</string>
+    <string name="gesture_back_how">Deslize para dentro de qualquer lateral</string>
+    <string name="gesture_back_left_how">Deslize para dentro da lateral esquerda</string>
+    <string name="gesture_back_right_how">Deslize para dentro da lateral direita</string>
+    <string name="gesture_home_recents_name">Início e Recentes</string>
+    <string name="gesture_home_recents_how">Deslize para cima da parte inferior ou deslize e segure</string>
+    <string name="gesture_switch_apps_name">App anterior e próximo</string>
+    <string name="gesture_switch_apps_how">Deslize para a direita ou esquerda na borda inferior</string>
+    <string name="gesture_previous_app_name">App anterior</string>
+    <string name="gesture_previous_app_how">Deslize para a direita na borda inferior</string>
+    <string name="gesture_next_app_name">Próximo app</string>
+    <string name="gesture_next_app_how">Deslize para a esquerda na borda inferior</string>
+    <string name="gesture_circle_to_search_name">Circle to Search</string>
+    <string name="gesture_circle_to_search_how">Segure parado no meio da borda inferior</string>
+    <string name="section_edges">Bordas</string>
+    <string name="label_edge_width">Largura da borda</string>
+    <string name="label_left_edge_back">Borda esquerda</string>
+    <string name="label_right_edge_back">Borda direita</string>
+    <string name="label_landscape_confirm">Confirmar na horizontal</string>
+    <string name="label_landscape_confirm_body">Deslize duas vezes para cima para sair de um app na horizontal</string>
+    <string name="section_distance_and_timing">Distância e tempo</string>
+    <string name="label_side_distance">Deslize lateral</string>
+    <string name="label_bottom_distance">Deslize inferior</string>
+    <string name="label_recents_hold">Segurar para Recentes</string>
+    <string name="label_maximum_duration">Tempo para iniciar o gesto</string>
+    <string name="section_feedback">Resposta</string>
+    <string name="label_haptics">Vibrar</string>
+    <string name="value_dp">%1$d dp</string>
+    <string name="value_ms">%1$d ms</string>
+    <string name="action_reset_defaults">Restaurar padrões</string>
+    <string name="snackbar_reset">Configurações de gestos restauradas</string>
+
+    <!-- Update check. -->
+    <string name="update_switch">Verificar atualizações</string>
+    <string name="update_switch_body">Consulta o GitHub em busca da versão mais recente uma vez por dia ao abrir o app.</string>
+    <string name="section_updates">Atualizações</string>
+    <string name="update_summary_up_to_date">Atualizado</string>
+    <string name="update_summary_available">Atualização disponível (%1$s)</string>
+    <string name="update_summary_checking">Verificando…</string>
+    <string name="update_summary_no_network">Sem conexão</string>
+    <string name="update_summary_rate_limited">GitHub limitando requisições</string>
+    <string name="update_summary_http_error">GitHub respondeu HTTP %1$d</string>
+    <string name="update_summary_bad_response">Resposta ilegível do GitHub</string>
+    <string name="update_summary_no_apk">%1$s ainda não tem APK</string>
+    <string name="update_summary_nothing_published">Nenhuma versão ainda</string>
+    <string name="update_summary_unreadable_version">Não foi possível comparar versões</string>
+    <string name="update_status">Versão mais recente</string>
+    <string name="update_not_checked">Ainda não verificado</string>
+    <string name="update_check_now">Verificar agora</string>
+    <string name="update_download_install">Baixar e instalar</string>
+    <string name="update_allow_installs">Permitir instalações</string>
+    <string name="update_last_checked">Última verificação: %1$s</string>
+    <string name="update_checking">Consultando a versão mais recente no GitHub…</string>
+    <string name="update_up_to_date">Atualizado. Você tem %1$s e a mais recente é %2$s.</string>
+    <string name="update_available">%1$s está disponível. Você tem %2$s.</string>
+    <string name="update_no_apk">A versão %1$s não tem APK anexado, então ainda não há nada para instalar.</string>
+    <string name="update_nothing_published">O GitHub ainda não lista nenhuma versão publicada.</string>
+    <string name="update_unreadable_version">Não foi possível comparar versões, pois %1$s não é um número de versão.</string>
+    <string name="update_no_network">Não foi possível acessar o GitHub (%1$s). Verifique sua conexão e tente novamente.</string>
+    <string name="update_rate_limited">O GitHub está limitando requisições desta rede. Tente mais tarde.</string>
+    <string name="update_rate_limited_until">O GitHub está limitando requisições desta rede. Tente após %1$s.</string>
+    <string name="update_http_error">O GitHub respondeu com HTTP %1$d. Tente mais tarde.</string>
+    <string name="update_bad_response">O GitHub enviou uma resposta que o app não conseguiu ler (%1$s).</string>
+    <string name="update_downloading">Baixando %1$s…</string>
+    <string name="update_permission_needed">O Android precisa da sua permissão para que o HyperGesture instale uma atualização. Permita, volte aqui e o download começará.</string>
+    <string name="update_confirming">Confirme a atualização na janela do sistema.</string>
+    <string name="update_checksum_mismatch">O download não correspondeu à soma de verificação publicada pelo GitHub, então foi excluído e nada foi instalado.</string>
+    <string name="update_blocked_host">O download foi redirecionado para %1$s, que não é um servidor do GitHub, e foi interrompido.</string>
+    <string name="update_download_failed">Falha no download (%1$s). Tente novamente.</string>
+    <string name="update_install_failed">A atualização não foi instalada (%1$s).</string>
+    <string name="update_signature_conflict">O Android recusou a atualização porque ela foi assinada com uma chave diferente desta cópia (%1$s).</string>
+    <string name="update_declined">A atualização foi cancelada na janela do sistema e esta cópia permaneceu igual.</string>
+    <string name="update_installed">Atualização instalada.</string>
+    <string name="update_obtainium_section">Atualizações automáticas</string>
+    <string name="update_obtainium_title">Usar Obtainium</string>
+    <string name="update_obtainium_body">Adicione este repositório diretamente no Obtainium para atualizações automáticas ou copie a URL abaixo.</string>
+    <string name="update_obtainium_add">Adicionar no Obtainium</string>
+    <string name="action_copy_url">Copiar URL</string>
+    <string name="update_obtainium_get">Obter Obtainium</string>
+    <string name="snackbar_repo_url_copied">URL do repositório copiada</string>
+    <string name="snackbar_obtainium_not_installed">O Obtainium não está instalado. URL do repositório copiada.</string>
+
+    <!-- Troubleshooting. -->
+    <string name="section_troubleshooting">Solução de problemas</string>
+    <string name="section_known_fixes">Soluções conhecidas</string>
+    <string name="fix_stopped_title">Os gestos pararam após uma atualização</string>
+    <string name="fix_stopped_body">Desative e ative o serviço novamente</string>
+    <string name="fix_restart_overlays_title">Reiniciar sobreposições de gestos</string>
+    <string name="fix_restart_overlays_body">Reconecte as faixas das bordas se os gestos pararem de responder</string>
+    <string name="fix_greyed_out_title">Botão esmaecido</string>
+    <string name="fix_greyed_out_body">Permitir configurações restritas</string>
+    <string name="fix_banking_title">Apps de banco bloqueiam pagamentos</string>
+    <string name="fix_banking_body">Use o atalho na Central de controle para desativar os gestos antes de pagar. Com o Shizuku, isso também desativa o serviço de acessibilidade e o restaura no próximo toque.</string>
+    <string name="fix_service_stopped_title">Serviço de acessibilidade parado</string>
+    <string name="fix_service_stopped_body">O HyperOS parou o serviço em segundo plano. Desative e ative o botão nas configurações de Acessibilidade.</string>
+    <string name="fix_usage_access_title">Acesso de uso necessário</string>
+    <string name="fix_usage_access_body">A troca de apps precisa da permissão de estatísticas de uso para identificar o app anterior.</string>
+    <string name="fix_assistant_title">Problema de configuração do assistente</string>
+    <string name="fix_assistant_body">O Circle to Search precisa do Google como assistente digital padrão.</string>
+    <string name="fix_shizuku_permission_title">Permissão do Shizuku necessária</string>
+    <string name="fix_shizuku_permission_body">Conceda permissão para permitir que o HyperGesture recupere a navegação por gestos.</string>
+    <string name="fix_shizuku_unavailable_title">Shizuku indisponível</string>
+    <string name="fix_shizuku_unavailable_body">Inicie o Shizuku ou abra o app para verificar o status.</string>
+    <string name="action_open">Abrir</string>
+    <string name="action_restart">Reiniciar</string>
+    <string name="action_grant">Conceder</string>
+    <string name="action_open_shizuku">Abrir Shizuku</string>
+    <string name="action_clear_failures">Limpar registro</string>
+    <string name="action_copy_report">Copiar relatório</string>
+    <string name="snackbar_failure_log_cleared">Registro de falhas limpo</string>
+    <string name="snackbar_report_copied">Relatório de diagnóstico copiado para a área de transferência</string>
+    <string name="warn_overlays_frozen_title">Sobreposições de gestos sem resposta</string>
+    <string name="warn_overlays_frozen_body">O serviço está ativo, mas as faixas das bordas estão inativas ou não respondem ao toque. Reinicie-as agora.</string>
+    <string name="snackbar_overlays_restarted">Sobreposições de gestos reiniciadas</string>
+    <string name="snackbar_service_not_running">O serviço de acessibilidade não está em execução</string>
+    <string name="section_this_device">Este dispositivo</string>
+    <string name="section_last_problems">Últimos problemas</string>
+    <string name="action_refresh_diagnostics">Atualizar</string>
+    <string name="diag_android_version">Versão do Android</string>
+    <string name="diag_device">Dispositivo</string>
+    <string name="diag_hyperos">Compilação do HyperOS / MIUI</string>
+    <string name="diag_navigation_mode">Modo de navegação</string>
+    <string name="diag_service_enabled">Serviço ativado</string>
+    <string name="diag_service_bound">Serviço vinculado</string>
+    <string name="diag_service_running">Serviço em execução</string>
+    <string name="diag_overlays_active">Sobreposições ativas</string>
+    <string name="diag_failed_overlay_edges">Bordas com falha</string>
+    <string name="diag_integration">Integração de navegação</string>
+    <string name="diag_last_failure">Última falha</string>
+    <string name="label_last_app_switch_failure">Último problema na troca de apps</string>
+    <string name="diag_last_circle_to_search_failure">Último problema no Circle to Search</string>
+    <string name="diag_recorded_failure">Falha registrada</string>
+    <string name="diag_none">Nenhuma</string>
+    <string name="diag_unknown">Desconhecido</string>
+    <string name="value_yes">Sim</string>
+    <string name="value_no">Não</string>
+    <string name="value_android_version">%1$s (API %2$d)</string>
+    <string name="value_navigation_gestural">Gestos</string>
+    <string name="value_navigation_buttons">Botões</string>
+    <string name="integration_hyperos">HyperOS</string>
+    <string name="integration_generic">Android genérico</string>
+    <string name="diag_local_only">Tudo aqui permanece no seu dispositivo.</string>
+
+    <!-- About. -->
+    <string name="section_about">Sobre</string>
+    <string name="about_version">Versão</string>
+    <string name="about_version_summary">Versão %1$s</string>
+    <string name="diag_license">Licença</string>
+    <string name="section_credits">Créditos</string>
+    <string name="credit_victor_body">Circle to Search, atalho na Central de controle</string>
+    <string name="credit_cts_body">Como o Circle to Search é iniciado</string>
+</resources>
