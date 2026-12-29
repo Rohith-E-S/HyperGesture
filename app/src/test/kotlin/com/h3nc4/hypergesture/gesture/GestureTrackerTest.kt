@@ -36,7 +36,7 @@ class GestureTrackerTest {
 
     private fun sample(x: Float, y: Float, t: Long) = TouchSample(x, y, t)
 
-    // App switching is off by default, so every sideways case asks for it explicitly.
+    // Explicit so sideways cases stay clear regardless of the default.
     private fun switchingTracker(edge: ScreenEdge = ScreenEdge.BOTTOM) = tracker(
         edge,
         configuration = GestureConfiguration(appSwitchEnabled = true),
@@ -481,7 +481,10 @@ class GestureTrackerTest {
 
     @Test
     fun `with app switching off a sideways swipe stays unused`() {
-        val t = tracker(ScreenEdge.BOTTOM)
+        val t = tracker(
+            ScreenEdge.BOTTOM,
+            configuration = GestureConfiguration(appSwitchEnabled = false),
+        )
         t.onDown(sample(300f, 2395f, 0L))
         assertEquals(TrackerAction.None, t.onMove(sample(500f, 2395f, 60L)))
         assertEquals(

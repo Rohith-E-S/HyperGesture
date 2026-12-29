@@ -79,15 +79,15 @@ data class GestureConfiguration(
     val holdStillnessDp: Float = 12f,
     /** Multiple of the on-axis travel; 1.0 is a 45-degree cone. */
     val offAxisToleranceRatio: Float = 1.0f,
-    /** Off by default: switching apps needs usage access the user grants by hand. */
-    val appSwitchEnabled: Boolean = false,
+    /** On by default; switching apps still needs usage access granted by the user. */
+    val appSwitchEnabled: Boolean = true,
     val leftEdgeBackEnabled: Boolean = true,
     val rightEdgeBackEnabled: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     /** On by default, as HyperOS asks for a second bottom swipe in a landscape app. */
     val landscapeConfirmEnabled: Boolean = true,
-    /** Off by default: it takes a still finger on the bottom edge away from the app underneath. */
-    val circleToSearchEnabled: Boolean = false,
+    /** On by default, matching a long press on the system gesture handle. */
+    val circleToSearchEnabled: Boolean = true,
     /** On by default, as the system's own handle waits for the "touch and hold delay". */
     val circleToSearchFollowsSystemTiming: Boolean = true,
     /** Used only when [circleToSearchFollowsSystemTiming] is off. */

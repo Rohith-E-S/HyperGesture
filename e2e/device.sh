@@ -94,8 +94,8 @@ if "${ADB_BIN}" shell dumpsys package "${PKG}" 2>/dev/null | grep -q 'pkgFlags=.
   override hypergesture_recents_hold_ms 400 \
     "Bottom-swipe cases would read a stalled swipe as a hold."
 
-  # App switching starts off because it needs usage access the user grants by hand.
-  # Without it a sideways swipe in the app-switch cases fires Home or replays as a tap.
+  # App switching is on by default, though keeping the override ensures it stays enabled on
+  # debug builds even if an earlier run toggled it off.
   override hypergesture_app_switch 1 \
     "The app-switch cases cannot reach the gesture while the feature is off."
 else

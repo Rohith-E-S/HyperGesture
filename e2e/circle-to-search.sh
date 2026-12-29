@@ -31,23 +31,42 @@ geometry
 warm_input
 
 previous_delay="$("${ADB_BIN}" shell settings get secure long_press_timeout 2>/dev/null | tr -d '\r')"
+previous_cts='true'
 
 restore() {
-  open_home >/dev/null 2>&1
-  # shellcheck disable=SC2310 # a cleanup that fails must not hide the suite's own verdict
-  set_toggle_id switch_circle_to_search false >/dev/null 2>&1 || true
   if [ -z "${previous_delay}" ] || [ "${previous_delay}" = 'null' ]; then
     "${ADB_BIN}" shell settings delete secure long_press_timeout >/dev/null 2>&1 || true
   else
     "${ADB_BIN}" shell settings put secure long_press_timeout "${previous_delay}" >/dev/null 2>&1 || true
+  fi
+  # shellcheck disable=SC2310 # a cleanup that fails must not hide the suite's own verdict
+  open_home >/dev/null 2>&1 || true
+  # Cycle off first so turning it back on re-reads the restored delay when previous_cts is true.
+  # shellcheck disable=SC2310 # a cleanup that fails must not hide the suite's own verdict
+  set_toggle_id switch_circle_to_search false >/dev/null 2>&1 || true
+  if [ "${previous_cts}" = 'true' ]; then
+    # shellcheck disable=SC2310 # a cleanup that fails must not hide the suite's own verdict
+    set_toggle_id switch_circle_to_search true >/dev/null 2>&1 || true
   fi
 }
 trap restore INT TERM EXIT
 
 # Longer than the 1000 ms arm window, which a still finger used to time out against.
 "${ADB_BIN}" shell settings put secure long_press_timeout 1500 >/dev/null
-# The service reads the delay when it installs the strips, which turning the feature on does.
+# The service reads the delay when it installs the strips, so cycle off then on even when
+# Circle to Search is already enabled by default.
 open_home
+# shellcheck disable=SC2310 # missing node falls back to the default enabled state
+previous_cts_node="$(find_id switch_circle_to_search 2>/dev/null || true)"
+case "${previous_cts_node}" in
+  *'checked="false"'*) previous_cts='false' ;;
+  *) ;;
+esac
+# shellcheck disable=SC2310 # the failure branch reports and exits, which is the point
+if ! set_toggle_id switch_circle_to_search false; then
+  echo "Failed to turn Circle to Search off before reloading the system delay." >&2
+  exit 1
+fi
 # shellcheck disable=SC2310 # the failure branch reports and exits, which is the point
 if ! set_toggle_id switch_circle_to_search true; then
   echo "The Circle to Search cases cannot run while the feature is off." >&2

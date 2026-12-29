@@ -19,7 +19,6 @@ package com.h3nc4.hypergesture.gesture
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GestureDefaultsTest {
@@ -44,8 +43,8 @@ class GestureDefaultsTest {
     @Test
     fun `reset leaves the toggles of other screens alone`() {
         val current = GestureConfiguration(
-            appSwitchEnabled = true,
-            circleToSearchEnabled = true,
+            appSwitchEnabled = false,
+            circleToSearchEnabled = false,
             circleToSearchFollowsSystemTiming = false,
             circleToSearchHoldMs = 900L,
             holdStillnessDp = 30f,
@@ -54,8 +53,8 @@ class GestureDefaultsTest {
 
         val reset = current.withGestureDefaults()
 
-        assertTrue(reset.appSwitchEnabled)
-        assertTrue(reset.circleToSearchEnabled)
+        assertFalse(reset.appSwitchEnabled)
+        assertFalse(reset.circleToSearchEnabled)
         assertFalse(reset.circleToSearchFollowsSystemTiming)
         assertEquals(900L, reset.circleToSearchHoldMs)
         assertEquals(30f, reset.holdStillnessDp, 0f)

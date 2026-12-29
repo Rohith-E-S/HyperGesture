@@ -33,6 +33,8 @@ class GestureSettingsRepositoryTest {
         val repo = GestureSettingsRepository(MemoryDataStore())
         val config = repo.read()
         assertEquals(GestureConfiguration(), config)
+        assertTrue(config.appSwitchEnabled)
+        assertTrue(config.circleToSearchEnabled)
     }
 
     @Test
@@ -50,12 +52,12 @@ class GestureSettingsRepositoryTest {
                 recentsHoldMs = 250L,
                 holdStillnessDp = 15f,
                 offAxisToleranceRatio = 0.5f,
-                appSwitchEnabled = true,
+                appSwitchEnabled = false,
                 leftEdgeBackEnabled = false,
                 rightEdgeBackEnabled = false,
                 hapticFeedbackEnabled = false,
                 landscapeConfirmEnabled = false,
-                circleToSearchEnabled = true,
+                circleToSearchEnabled = false,
                 circleToSearchFollowsSystemTiming = false,
                 circleToSearchHoldMs = 600L,
             )
@@ -70,12 +72,12 @@ class GestureSettingsRepositoryTest {
         assertEquals(250L, updated.recentsHoldMs)
         assertEquals(15f, updated.holdStillnessDp, 0.001f)
         assertEquals(0.5f, updated.offAxisToleranceRatio, 0.001f)
-        assertTrue(updated.appSwitchEnabled)
+        assertFalse(updated.appSwitchEnabled)
         assertFalse(updated.leftEdgeBackEnabled)
         assertFalse(updated.rightEdgeBackEnabled)
         assertFalse(updated.hapticFeedbackEnabled)
         assertFalse(updated.landscapeConfirmEnabled)
-        assertTrue(updated.circleToSearchEnabled)
+        assertFalse(updated.circleToSearchEnabled)
         assertFalse(updated.circleToSearchFollowsSystemTiming)
         assertEquals(600L, updated.circleToSearchHoldMs)
     }
