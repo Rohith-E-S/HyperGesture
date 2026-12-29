@@ -127,3 +127,22 @@ adb shell settings delete global hypergesture_version_name
 ```
 
 The last check time and answer sit in the `update_check` DataStore, so a second open on the same day doesn't send a request. **Check now** skips that limit.
+
+## Localization
+
+Default English strings live in `app/src/main/res/values/strings.xml`. Translations live in matching resource qualifiers:
+
+- `app/src/main/res/values-zh-rCN/strings.xml` — Simplified Chinese
+- `app/src/main/res/values-es/strings.xml` — Spanish
+- `app/src/main/res/values-pt-rBR/strings.xml` — Brazilian Portuguese
+
+When adding or updating a translation:
+
+- **License header.** Keep the GPL-3.0-or-later XML comment at the top of each file.
+- **Skip non-translatable entries.** Omit any resource marked `translatable="false"` in `values/strings.xml` (URLs, license identifiers, credits, and numeric ratios).
+- **Placeholder parity.** Match every format specifier (`%1$s`, `%1$d`, `%2$s`, etc.) in type and numbering.
+- **Escaping and typography.** Escape apostrophes (`\'`) and ampersands (`&amp;`), and use `…` rather than `...`.
+- **Plurals.** Include only the quantities required by the target locale's CLDR rules (`other` for `zh-rCN`; `one`, `many`, and `other` for `es` and `pt-rBR`).
+- **Product names.** Keep proper nouns verbatim (`HyperGesture`, `Shizuku`, `HyperOS`, `GitHub`, `Obtainium`, `Circle to Search`, `Nova`, `Niagara`, `Lawnchair`, `Android`).
+
+Verify with `./gradlew lintDebug --no-daemon --max-workers=2`. Lint runs with `warningsAsErrors = true`, so missing translations, extra keys, unused plural quantities, and format mismatches fail the build.
