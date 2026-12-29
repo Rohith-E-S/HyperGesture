@@ -269,7 +269,7 @@ internal fun EnableStep(
 }
 
 @Composable
-internal fun ShizukuStatusPanel(
+private fun ShizukuStatusPanel(
     model: AppModel,
     enableMethod: EnableMethod,
     restrictedApplies: Boolean,
