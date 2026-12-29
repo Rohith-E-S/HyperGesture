@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -184,81 +185,89 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
     BackHandler(enabled = stack.size > 1, onBack = back)
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    var edgePreview by remember { mutableStateOf<EdgePreviewState?>(null) }
 
-    // Test tags become resource ids, so the e2e suites select rows without matching text.
-    Scaffold(
-        modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .semantics { testTagsAsResourceId = true },
-        topBar = {
-            // Matches the walkthrough ground and shifts subtly once content scrolls beneath.
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(screen.title),
-                        style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.25).sp),
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    if (screen != Screen.HOME) {
-                        IconButton(onClick = back, modifier = Modifier.testTag(TestTags.NAV_BACK)) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(R.string.action_navigate_up),
-                            )
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Test tags become resource ids, so the e2e suites select rows without matching text.
+        Scaffold(
+            modifier = Modifier
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .semantics { testTagsAsResourceId = true },
+            topBar = {
+                // Matches the walkthrough ground and shifts subtly once content scrolls beneath.
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(screen.title),
+                            style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.25).sp),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        if (screen != Screen.HOME) {
+                            IconButton(onClick = back, modifier = Modifier.testTag(TestTags.NAV_BACK)) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_navigate_up),
+                                )
+                            }
                         }
-                    }
-                },
-            )
-        },
-        snackbarHost = { SnackbarHost(model.snackbar) },
-    ) { padding ->
-        // Keyed by screen. Each one opens at its top rather than at the previous scroll.
-        key(screen) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                if (screen == Screen.SETUP) {
-                    // Setup owns its scroll area so its Shizuku / No Shizuku toggle floats pinned at top.
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = CONTENT_MAX_WIDTH)
-                            .fillMaxSize(),
-                    ) {
-                        SetupScreen(model) { navigate(Screen.ONBOARDING) }
-                    }
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .widthIn(max = CONTENT_MAX_WIDTH)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .padding(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        when (screen) {
-                            Screen.HOME -> HomeScreen(model, updates, navigate)
-                            Screen.ONBOARDING, Screen.SETUP -> Unit
-                            Screen.APP_SWITCHING -> AppSwitchingScreen(model)
-                            Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
-                            Screen.UPDATES -> UpdatesScreen(updates, model.snackbar)
-                            Screen.GESTURE_SETTINGS -> GestureSettingsScreen(model)
-                            Screen.TROUBLESHOOTING -> TroubleshootingScreen(model)
-                            Screen.ABOUT -> AboutScreen(model)
+                    },
+                )
+            },
+            snackbarHost = { SnackbarHost(model.snackbar) },
+        ) { padding ->
+            // Keyed by screen. Each one opens at its top rather than at the previous scroll.
+            key(screen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    if (screen == Screen.SETUP) {
+                        // Setup owns its scroll area so its Shizuku / No Shizuku toggle floats pinned at top.
+                        Box(
+                            modifier = Modifier
+                                .widthIn(max = CONTENT_MAX_WIDTH)
+                                .fillMaxSize(),
+                        ) {
+                            SetupScreen(model) { navigate(Screen.ONBOARDING) }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = CONTENT_MAX_WIDTH)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .padding(bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            when (screen) {
+                                Screen.HOME -> HomeScreen(model, updates, navigate)
+                                Screen.ONBOARDING, Screen.SETUP -> Unit
+                                Screen.APP_SWITCHING -> AppSwitchingScreen(model)
+                                Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
+                                Screen.UPDATES -> UpdatesScreen(updates, model.snackbar)
+                                Screen.GESTURE_SETTINGS -> GestureSettingsScreen(
+                                    model = model,
+                                    onEdgePreviewChange = { edgePreview = it },
+                                )
+                                Screen.TROUBLESHOOTING -> TroubleshootingScreen(model)
+                                Screen.ABOUT -> AboutScreen(model)
+                            }
                         }
                     }
                 }
             }
         }
+
+        EdgeZonePreviewOverlay(state = edgePreview)
     }
 }

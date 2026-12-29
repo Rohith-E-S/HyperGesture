@@ -427,6 +427,7 @@ internal fun ThresholdSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     formatter: @Composable (Int) -> String,
+    onPreviewChange: ((Float) -> Unit)? = null,
     onCommit: (Float) -> Unit,
 ) {
     var dragging by rememberSaveable { mutableStateOf(false) }
@@ -459,6 +460,7 @@ internal fun ThresholdSlider(
             onValueChange = {
                 dragging = true
                 local = it
+                onPreviewChange?.invoke(it)
             },
             onValueChangeFinished = {
                 dragging = false
