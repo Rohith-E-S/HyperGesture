@@ -46,33 +46,51 @@ internal fun GestureSettingsScreen(
 
     SectionHeader(stringResource(R.string.section_edges))
     GroupedPanel {
-        ThresholdSlider(
-            label = stringResource(R.string.label_edge_width),
-            value = configuration.edgeWidthDp,
-            range = EDGE_WIDTH_MIN_DP..EDGE_WIDTH_MAX_DP,
-            formatter = { stringResource(R.string.value_dp, it) },
-            onPreviewChange = { updated ->
-                onEdgePreviewChange(
-                    EdgePreviewState.from(
-                        EdgePreviewMode.EDGE_WIDTH,
-                        configuration.copy(edgeWidthDp = updated),
-                    ),
-                )
-            },
-        ) { updated ->
-            onEdgePreviewChange(null)
-            model.update { it.copy(edgeWidthDp = updated) }
-        }
-        RowDivider()
         ToggleRow(
             label = stringResource(R.string.label_left_edge_back),
             checked = configuration.leftEdgeBackEnabled,
         ) { updated -> model.update { it.copy(leftEdgeBackEnabled = updated) } }
         RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_left_edge_width),
+            value = configuration.leftEdgeWidthDp,
+            range = EDGE_WIDTH_MIN_DP..EDGE_WIDTH_MAX_DP,
+            formatter = { stringResource(R.string.value_dp, it) },
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.LEFT_EDGE_WIDTH,
+                        configuration.copy(leftEdgeWidthDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(leftEdgeWidthDp = updated) }
+        }
+        RowDivider()
         ToggleRow(
             label = stringResource(R.string.label_right_edge_back),
             checked = configuration.rightEdgeBackEnabled,
         ) { updated -> model.update { it.copy(rightEdgeBackEnabled = updated) } }
+        RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_right_edge_width),
+            value = configuration.rightEdgeWidthDp,
+            range = EDGE_WIDTH_MIN_DP..EDGE_WIDTH_MAX_DP,
+            formatter = { stringResource(R.string.value_dp, it) },
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.RIGHT_EDGE_WIDTH,
+                        configuration.copy(rightEdgeWidthDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(rightEdgeWidthDp = updated) }
+        }
         RowDivider()
         ToggleRow(
             label = stringResource(R.string.label_landscape_confirm),
@@ -179,9 +197,14 @@ private fun CheatSheet(configuration: GestureConfiguration) {
 }
 
 @Composable
-internal fun gestureSettingsSummary(configuration: GestureConfiguration): String = stringResource(
-    R.string.gesture_settings_summary,
-    configuration.edgeWidthDp.roundToInt(),
-    configuration.sideMinimumSwipeDistanceDp.roundToInt(),
-    configuration.bottomMinimumSwipeDistanceDp.roundToInt(),
-)
+internal fun gestureSettingsSummary(configuration: GestureConfiguration): String {
+    val leftDp = configuration.leftEdgeWidthDp.roundToInt()
+    val rightDp = configuration.rightEdgeWidthDp.roundToInt()
+    val sideDp = configuration.sideMinimumSwipeDistanceDp.roundToInt()
+    val bottomDp = configuration.bottomMinimumSwipeDistanceDp.roundToInt()
+    return if (leftDp == rightDp) {
+        stringResource(R.string.gesture_settings_summary, leftDp, sideDp, bottomDp)
+    } else {
+        stringResource(R.string.gesture_settings_summary_asymmetric, leftDp, rightDp, sideDp, bottomDp)
+    }
+}

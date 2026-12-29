@@ -267,6 +267,7 @@
     <!-- Gesture settings. -->
     <string name="section_gestures">手势设置</string>
     <string name="gesture_settings_summary">边缘 %1$d dp，侧滑 %2$d dp，底滑 %3$d dp</string>
+    <string name="gesture_settings_summary_asymmetric">左侧 %1$d dp，右侧 %2$d dp，侧滑 %3$d dp，底滑 %4$d dp</string>
     <string name="gestures_title">你的手势</string>
     <string name="gesture_back_name">返回</string>
     <string name="gesture_back_how">从任意一侧向内滑动</string>
@@ -283,7 +284,8 @@
     <string name="gesture_circle_to_search_name">Circle to Search</string>
     <string name="gesture_circle_to_search_how">按住底部边缘中间位置不动</string>
     <string name="section_edges">边缘</string>
-    <string name="label_edge_width">边缘宽度</string>
+    <string name="label_left_edge_width">左侧边缘宽度</string>
+    <string name="label_right_edge_width">右侧边缘宽度</string>
     <string name="label_left_edge_back">左侧边缘</string>
     <string name="label_right_edge_back">右侧边缘</string>
     <string name="label_landscape_confirm">横屏防误触</string>

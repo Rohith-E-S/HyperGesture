@@ -56,6 +56,8 @@ class OverlayReinstallSkipTest {
     fun `edge width change rebuilds`() {
         val last = GestureConfiguration()
         assertFalse(shouldSkip(last, last.copy(edgeWidthDp = 24f)))
+        assertFalse(shouldSkip(last, last.copy(leftEdgeWidthDp = 16f)))
+        assertFalse(shouldSkip(last, last.copy(rightEdgeWidthDp = 32f)))
     }
 
     @Test

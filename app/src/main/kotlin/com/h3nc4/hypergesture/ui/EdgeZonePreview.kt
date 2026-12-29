@@ -71,14 +71,17 @@ internal const val BOTTOM_SWIPE_MIN_DP = 4f
 internal const val BOTTOM_SWIPE_MAX_DP = 60f
 
 internal enum class EdgePreviewMode {
-    EDGE_WIDTH,
+    LEFT_EDGE_WIDTH,
+    RIGHT_EDGE_WIDTH,
     SIDE_SWIPE,
     BOTTOM_SWIPE,
 }
 
 internal data class EdgePreviewState(
     val mode: EdgePreviewMode,
-    val edgeWidthDp: Float,
+    val leftEdgeWidthDp: Float,
+    val rightEdgeWidthDp: Float,
+    val bottomEdgeWidthDp: Float,
     val sideSwipeDistanceDp: Float,
     val bottomSwipeDistanceDp: Float,
     val leftEdgeEnabled: Boolean,
@@ -87,7 +90,9 @@ internal data class EdgePreviewState(
     companion object {
         fun from(mode: EdgePreviewMode, configuration: GestureConfiguration): EdgePreviewState = EdgePreviewState(
             mode = mode,
-            edgeWidthDp = configuration.edgeWidthDp,
+            leftEdgeWidthDp = configuration.leftEdgeWidthDp,
+            rightEdgeWidthDp = configuration.rightEdgeWidthDp,
+            bottomEdgeWidthDp = configuration.edgeWidthDp,
             sideSwipeDistanceDp = configuration.sideMinimumSwipeDistanceDp,
             bottomSwipeDistanceDp = configuration.bottomMinimumSwipeDistanceDp,
             leftEdgeEnabled = configuration.leftEdgeBackEnabled,
@@ -240,7 +245,9 @@ internal fun computeEdgeOverlayGeometry(
         bottom = (heightPx - safeCutout.bottomPx).coerceAtLeast(safeCutout.topPx),
     )
 
-    val edgeDp = sanitizeDp(state.edgeWidthDp, EDGE_WIDTH_MIN_DP, EDGE_WIDTH_MAX_DP)
+    val leftEdgeDp = sanitizeDp(state.leftEdgeWidthDp, EDGE_WIDTH_MIN_DP, EDGE_WIDTH_MAX_DP)
+    val rightEdgeDp = sanitizeDp(state.rightEdgeWidthDp, EDGE_WIDTH_MIN_DP, EDGE_WIDTH_MAX_DP)
+    val bottomEdgeDp = sanitizeDp(state.bottomEdgeWidthDp, EDGE_WIDTH_MIN_DP, EDGE_WIDTH_MAX_DP)
     val sideDp = sanitizeDp(state.sideSwipeDistanceDp, SIDE_SWIPE_MIN_DP, SIDE_SWIPE_MAX_DP)
     val bottomDp = sanitizeDp(state.bottomSwipeDistanceDp, BOTTOM_SWIPE_MIN_DP, BOTTOM_SWIPE_MAX_DP)
 
@@ -253,9 +260,9 @@ internal fun computeEdgeOverlayGeometry(
         navBottomPx = safeNavBottom.toInt(),
     )
 
-    val leftDim = calculateStripDimensions(ScreenEdge.LEFT, edgeDp, screenGeometry, layout)
-    val rightDim = calculateStripDimensions(ScreenEdge.RIGHT, edgeDp, screenGeometry, layout)
-    val bottomDim = calculateStripDimensions(ScreenEdge.BOTTOM, edgeDp, screenGeometry, layout)
+    val leftDim = calculateStripDimensions(ScreenEdge.LEFT, leftEdgeDp, screenGeometry, layout)
+    val rightDim = calculateStripDimensions(ScreenEdge.RIGHT, rightEdgeDp, screenGeometry, layout)
+    val bottomDim = calculateStripDimensions(ScreenEdge.BOTTOM, bottomEdgeDp, screenGeometry, layout)
 
     val leftWidthPx = safeStripExtent(leftDim.widthPx, widthPx)
     val rightWidthPx = safeStripExtent(rightDim.widthPx, widthPx)
@@ -474,11 +481,11 @@ internal fun EdgeZonePreviewOverlay(
         ) ?: return@Canvas
 
         val stripFillAlpha = when (activeState.mode) {
-            EdgePreviewMode.EDGE_WIDTH -> 0.30f * alpha
+            EdgePreviewMode.LEFT_EDGE_WIDTH, EdgePreviewMode.RIGHT_EDGE_WIDTH -> 0.30f * alpha
             EdgePreviewMode.SIDE_SWIPE, EdgePreviewMode.BOTTOM_SWIPE -> 0.14f * alpha
         }
         val stripBorderAlpha = when (activeState.mode) {
-            EdgePreviewMode.EDGE_WIDTH -> 0.90f * alpha
+            EdgePreviewMode.LEFT_EDGE_WIDTH, EdgePreviewMode.RIGHT_EDGE_WIDTH -> 0.90f * alpha
             EdgePreviewMode.SIDE_SWIPE, EdgePreviewMode.BOTTOM_SWIPE -> 0.45f * alpha
         }
         val borderPx = 2.dp.toPx()
@@ -506,9 +513,27 @@ internal fun EdgeZonePreviewOverlay(
 
         clipPath(screenPath) {
             when (activeState.mode) {
-                EdgePreviewMode.EDGE_WIDTH -> {
+                EdgePreviewMode.LEFT_EDGE_WIDTH -> {
                     geometry.leftStrip?.let {
                         drawEdgeBand(it, screenPath, StripOuterEdge.LEFT, primary, stripFillAlpha, stripBorderAlpha, borderPx, innerCornerPx)
+                    }
+                    geometry.rightStrip?.let {
+                        drawEdgeBand(it, screenPath, StripOuterEdge.RIGHT, primary, 0.10f * alpha, 0.30f * alpha, borderPx, innerCornerPx)
+                    }
+                    drawEdgeBand(
+                        geometry.bottomStrip,
+                        screenPath,
+                        StripOuterEdge.BOTTOM,
+                        primary,
+                        0.10f * alpha,
+                        0.30f * alpha,
+                        borderPx,
+                        innerCornerPx,
+                    )
+                }
+                EdgePreviewMode.RIGHT_EDGE_WIDTH -> {
+                    geometry.leftStrip?.let {
+                        drawEdgeBand(it, screenPath, StripOuterEdge.LEFT, primary, 0.10f * alpha, 0.30f * alpha, borderPx, innerCornerPx)
                     }
                     geometry.rightStrip?.let {
                         drawEdgeBand(it, screenPath, StripOuterEdge.RIGHT, primary, stripFillAlpha, stripBorderAlpha, borderPx, innerCornerPx)
@@ -518,8 +543,8 @@ internal fun EdgeZonePreviewOverlay(
                         screenPath,
                         StripOuterEdge.BOTTOM,
                         primary,
-                        stripFillAlpha,
-                        stripBorderAlpha,
+                        0.10f * alpha,
+                        0.30f * alpha,
                         borderPx,
                         innerCornerPx,
                     )

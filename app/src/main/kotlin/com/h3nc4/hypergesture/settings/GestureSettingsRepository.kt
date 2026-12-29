@@ -69,6 +69,8 @@ class GestureSettingsRepository internal constructor(
             preferences.toMutablePreferences().apply {
                 this[ENABLED] = updated.enabled
                 this[EDGE_WIDTH_DP] = updated.edgeWidthDp
+                this[LEFT_EDGE_WIDTH_DP] = updated.leftEdgeWidthDp
+                this[RIGHT_EDGE_WIDTH_DP] = updated.rightEdgeWidthDp
                 this[SIDE_MIN_DISTANCE_DP] = updated.sideMinimumSwipeDistanceDp
                 this[BOTTOM_MIN_DISTANCE_DP] = updated.bottomMinimumSwipeDistanceDp
                 this[MAX_ARM_DURATION_MS] = updated.maximumArmDurationMs
@@ -98,9 +100,13 @@ class GestureSettingsRepository internal constructor(
     ): GestureConfiguration {
         val defaults = GestureConfiguration()
         val storedHoldMs = preferences[RECENTS_HOLD_MS] ?: defaults.recentsHoldMs
+        // Fall back to the legacy single edge_width_dp key so existing installs keep their width.
+        val fallbackEdgeWidthDp = preferences[EDGE_WIDTH_DP] ?: defaults.edgeWidthDp
         return GestureConfiguration(
             enabled = preferences[ENABLED] ?: defaults.enabled,
-            edgeWidthDp = preferences[EDGE_WIDTH_DP] ?: defaults.edgeWidthDp,
+            edgeWidthDp = fallbackEdgeWidthDp,
+            leftEdgeWidthDp = preferences[LEFT_EDGE_WIDTH_DP] ?: fallbackEdgeWidthDp,
+            rightEdgeWidthDp = preferences[RIGHT_EDGE_WIDTH_DP] ?: fallbackEdgeWidthDp,
             sideMinimumSwipeDistanceDp =
             preferences[SIDE_MIN_DISTANCE_DP] ?: defaults.sideMinimumSwipeDistanceDp,
             bottomMinimumSwipeDistanceDp =
@@ -159,6 +165,8 @@ class GestureSettingsRepository internal constructor(
 
         val ENABLED = booleanPreferencesKey("gestures_enabled")
         val EDGE_WIDTH_DP = floatPreferencesKey("edge_width_dp")
+        val LEFT_EDGE_WIDTH_DP = floatPreferencesKey("left_edge_width_dp")
+        val RIGHT_EDGE_WIDTH_DP = floatPreferencesKey("right_edge_width_dp")
         val SIDE_MIN_DISTANCE_DP = floatPreferencesKey("side_minimum_swipe_distance_dp")
         val BOTTOM_MIN_DISTANCE_DP = floatPreferencesKey("bottom_minimum_swipe_distance_dp")
         val MAX_ARM_DURATION_MS = longPreferencesKey("maximum_arm_duration_ms")

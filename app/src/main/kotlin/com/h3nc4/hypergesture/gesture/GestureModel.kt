@@ -64,6 +64,8 @@ data class GestureConfiguration(
      */
     val enabled: Boolean = true,
     val edgeWidthDp: Float = 20f,
+    val leftEdgeWidthDp: Float = edgeWidthDp,
+    val rightEdgeWidthDp: Float = edgeWidthDp,
     val sideMinimumSwipeDistanceDp: Float = 24f,
     /**
      * Lower than the sides on purpose: a swipe starting on the navigation bar only reaches
@@ -101,6 +103,12 @@ data class GestureConfiguration(
         } else {
             circleToSearchHoldMs
         }
+
+    fun edgeWidthDpFor(edge: ScreenEdge): Float = when (edge) {
+        ScreenEdge.LEFT -> leftEdgeWidthDp
+        ScreenEdge.RIGHT -> rightEdgeWidthDp
+        ScreenEdge.BOTTOM -> edgeWidthDp
+    }
 }
 
 /**
@@ -111,6 +119,8 @@ fun GestureConfiguration.withGestureDefaults(): GestureConfiguration {
     val defaults = GestureConfiguration()
     return copy(
         edgeWidthDp = defaults.edgeWidthDp,
+        leftEdgeWidthDp = defaults.leftEdgeWidthDp,
+        rightEdgeWidthDp = defaults.rightEdgeWidthDp,
         sideMinimumSwipeDistanceDp = defaults.sideMinimumSwipeDistanceDp,
         bottomMinimumSwipeDistanceDp = defaults.bottomMinimumSwipeDistanceDp,
         maximumArmDurationMs = defaults.maximumArmDurationMs,

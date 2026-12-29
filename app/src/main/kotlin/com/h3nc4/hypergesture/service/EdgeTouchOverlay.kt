@@ -201,7 +201,7 @@ internal class EdgeTouchOverlay(
     ): WindowManager.LayoutParams {
         val (widthPx, heightPx, gravity) = calculateStripDimensions(
             edge = edge,
-            edgeWidthDp = configuration.edgeWidthDp,
+            edgeWidthDp = configuration.edgeWidthDpFor(edge),
             geometry = geometry,
             layout = layout,
         )

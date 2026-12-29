@@ -271,6 +271,7 @@
     <!-- Gesture settings. -->
     <string name="section_gestures">Gesture settings</string>
     <string name="gesture_settings_summary">Edge %1$d dp, side %2$d dp, bottom %3$d dp</string>
+    <string name="gesture_settings_summary_asymmetric">Left %1$d dp, right %2$d dp, side %3$d dp, bottom %4$d dp</string>
     <string name="gestures_title">Your gestures</string>
     <string name="gesture_back_name">Back</string>
     <string name="gesture_back_how">Swipe in from either side</string>
@@ -287,7 +288,8 @@
     <string name="gesture_circle_to_search_name">Circle to Search</string>
     <string name="gesture_circle_to_search_how">Hold still on the middle of the bottom edge</string>
     <string name="section_edges">Edges</string>
-    <string name="label_edge_width">Edge width</string>
+    <string name="label_left_edge_width">Left edge width</string>
+    <string name="label_right_edge_width">Right edge width</string>
     <string name="label_left_edge_back">Left edge</string>
     <string name="label_right_edge_back">Right edge</string>
     <string name="label_landscape_confirm">Confirm in landscape</string>
