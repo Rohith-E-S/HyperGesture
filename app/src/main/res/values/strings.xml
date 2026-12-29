@@ -347,10 +347,12 @@
     <string name="update_installed">Update installed.</string>
     <string name="update_obtainium_section">Automatic updates</string>
     <string name="update_obtainium_title">Use Obtainium</string>
-    <string name="update_obtainium_body">For automatic background updates, copy this repository URL and paste it into Obtainium.</string>
+    <string name="update_obtainium_body">Add this repository directly in Obtainium for automatic background updates, or copy the URL below.</string>
+    <string name="update_obtainium_add">Add in Obtainium</string>
     <string name="action_copy_url">Copy URL</string>
     <string name="update_obtainium_get">Get Obtainium</string>
     <string name="snackbar_repo_url_copied">Repository URL copied</string>
+    <string name="snackbar_obtainium_not_installed">Obtainium isn\'t installed. Repository URL copied.</string>
     <string name="url_repository" translatable="false">https://github.com/Rohith-E-S/HyperGesture</string>
     <string name="url_obtainium" translatable="false">https://github.com/ImranR98/Obtainium/releases/latest</string>
 
