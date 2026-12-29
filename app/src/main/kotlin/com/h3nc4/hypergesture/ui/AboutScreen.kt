@@ -28,23 +28,29 @@ import com.h3nc4.hypergesture.R
 internal fun AboutScreen(model: AppModel) {
     val context = LocalContext.current
     val licenseUrl = stringResource(R.string.url_license)
-    ValueRow(
-        stringResource(R.string.about_version),
-        model.diagnostics.appVersionName ?: stringResource(R.string.diag_unknown),
-    )
-    // A device with no browser throws ActivityNotFoundException, which startFirst absorbs.
-    NavigationRow(
-        title = stringResource(R.string.diag_license),
-        supporting = stringResource(R.string.value_license),
-    ) { context.startFirst(Intent(Intent.ACTION_VIEW, licenseUrl.toUri())) }
+    GroupedPanel {
+        ValueRow(
+            stringResource(R.string.about_version),
+            model.diagnostics.appVersionName ?: stringResource(R.string.diag_unknown),
+        )
+        RowDivider()
+        // A device with no browser throws ActivityNotFoundException, which startFirst absorbs.
+        NavigationRow(
+            title = stringResource(R.string.diag_license),
+            supporting = stringResource(R.string.value_license),
+        ) { context.startFirst(Intent(Intent.ACTION_VIEW, licenseUrl.toUri())) }
+    }
 
     SectionHeader(stringResource(R.string.section_credits))
-    InfoRow(
-        title = stringResource(R.string.credit_victor),
-        supporting = stringResource(R.string.credit_victor_body),
-    )
-    InfoRow(
-        title = stringResource(R.string.credit_cts),
-        supporting = stringResource(R.string.credit_cts_body),
-    )
+    GroupedPanel {
+        InfoRow(
+            title = stringResource(R.string.credit_victor),
+            supporting = stringResource(R.string.credit_victor_body),
+        )
+        RowDivider()
+        InfoRow(
+            title = stringResource(R.string.credit_cts),
+            supporting = stringResource(R.string.credit_cts_body),
+        )
+    }
 }

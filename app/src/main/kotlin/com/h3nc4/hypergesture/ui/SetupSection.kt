@@ -18,6 +18,7 @@
 package com.h3nc4.hypergesture.ui
 
 import android.os.Build
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,7 +36,6 @@ import com.h3nc4.hypergesture.navigation.EnableRequestOutcome
 import com.h3nc4.hypergesture.setup.SetupFlag
 import com.h3nc4.hypergesture.setup.SetupItem
 import com.h3nc4.hypergesture.setup.SetupStep
-import com.h3nc4.hypergesture.setup.ShizukuSetupStatus
 import com.h3nc4.hypergesture.setup.StepState
 import com.h3nc4.hypergesture.setup.TileAddOutcome
 
@@ -106,9 +106,10 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
         mutableStateOf<EnableRequestOutcome?>(null)
     }
     val context = LocalContext.current
-    items.forEach { item ->
+    items.forEachIndexed { index, item ->
+        if (index > 0) RowDivider()
         when (item.step) {
-            SetupStep.SHIZUKU -> ShizukuRow(item = item, model = model)
+            SetupStep.SHIZUKU -> Unit
             SetupStep.RESTRICTED_SETTINGS -> StepRow(
                 item = item,
                 title = R.string.step_restricted,
@@ -183,58 +184,6 @@ internal fun SetupRows(items: List<SetupItem>, model: AppModel) {
 }
 
 @Composable
-private fun ShizukuRow(item: SetupItem, model: AppModel) {
-    val context = LocalContext.current
-    val skipped = item.state == StepState.UNAVAILABLE
-    val failed = item.state == StepState.DONE && model.shizukuAutoEnableFailed
-    val toDo = item.state == StepState.TO_DO
-    val unavailable = model.shizukuStatus == ShizukuSetupStatus.UNAVAILABLE
-    StepRow(
-        item = item,
-        title = R.string.step_shizuku,
-        pending = when {
-            model.shizukuAutoEnabling -> R.string.step_shizuku_applying
-            !toDo -> R.string.step_shizuku_body
-            unavailable && !model.shizukuInstalled -> R.string.step_shizuku_body
-            unavailable -> R.string.step_shizuku_stopped_body
-            model.shizukuStatus == ShizukuSetupStatus.PERMISSION_REQUIRED -> R.string.step_shizuku_grant_body
-            else -> R.string.step_shizuku_body
-        },
-        done = if (failed) R.string.step_shizuku_failed else R.string.step_shizuku_done,
-        chip = when {
-            failed -> R.string.chip_incomplete
-            skipped -> R.string.chip_manual_mode
-            else -> null
-        },
-        chipTone = Tone.ATTENTION.takeIf { failed },
-        unavailable = R.string.step_shizuku_skipped,
-        // Nothing is offered while a run is in flight, so the row cannot be raced or re-entered.
-        open = when {
-            model.shizukuAutoEnabling -> null
-            skipped -> R.string.action_use_shizuku to { model.useShizukuSetup() }
-            failed -> R.string.action_retry to { model.applyShizukuSetup(forceRetry = true) }
-            !toDo -> null
-            // Nothing to point the user at, so the way out is to go manual.
-            unavailable && !model.shizukuInstalled ->
-                R.string.action_continue_without_shizuku to { model.skipShizukuSetup() }
-            unavailable -> R.string.action_open_shizuku to { openShizuku(context) }
-            model.shizukuStatus == ShizukuSetupStatus.PERMISSION_REQUIRED ->
-                R.string.action_grant to { model.requestShizukuPermission() }
-            else -> R.string.action_apply to { model.applyShizukuSetup(forceRetry = true) }
-        },
-        // Skipping is the fallback the manual steps offer, so it stays beside the Shizuku action.
-        secondaryAction = when {
-            model.shizukuAutoEnabling -> null
-            failed -> R.string.action_skip to { model.skipShizukuSetup() }
-            !toDo -> null
-            unavailable && !model.shizukuInstalled -> null
-            else -> R.string.action_skip to { model.skipShizukuSetup() }
-        },
-        actionVisible = true,
-    )
-}
-
-@Composable
 private fun StepRow(
     item: SetupItem,
     title: Int,
@@ -285,7 +234,10 @@ private fun StepRow(
             actionable -> {
                 {
                     open?.let { (label, action) ->
-                        OutlinedButton(onClick = action) { Text(stringResource(label)) }
+                        OutlinedButton(
+                            onClick = action,
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        ) { Text(stringResource(label)) }
                     }
                     if (item.state == StepState.UNVERIFIED && onConfirm != null) {
                         TextButton(onClick = { onConfirm(true) }) {

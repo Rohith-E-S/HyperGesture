@@ -17,9 +17,13 @@
 
 package com.h3nc4.hypergesture.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +47,7 @@ import com.h3nc4.hypergesture.navigation.NavigationMode
 import com.h3nc4.hypergesture.navigation.RecoveryState
 import com.h3nc4.hypergesture.navigation.RecoveryStatus
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TroubleshootingScreen(model: AppModel) {
     val context = LocalContext.current
@@ -51,152 +57,209 @@ internal fun TroubleshootingScreen(model: AppModel) {
     val shizukuInstalled = remember(diagnostics) { isShizukuInstalled(context) }
 
     SectionHeader(stringResource(R.string.section_known_fixes))
+    GroupedPanel {
+        var needDivider = false
 
-    // Dynamic contextual recommendations based on current system and error state
-    if (!model.usageAccess && diagnostics.lastAppSwitchFailureKind == FailureKind.USAGE_ACCESS) {
-        InfoRow(
-            title = stringResource(R.string.fix_usage_access_title),
-            supporting = stringResource(R.string.fix_usage_access_body),
-            actions = {
-                OutlinedButton(onClick = { openUsageAccess(context) }) {
-                    Text(stringResource(R.string.action_open))
-                }
-            },
-        )
-    }
-    if (diagnostics.lastCircleToSearchFailureKind == FailureKind.ASSISTANT) {
-        InfoRow(
-            title = stringResource(R.string.fix_assistant_title),
-            supporting = stringResource(R.string.fix_assistant_body),
-            actions = {
-                OutlinedButton(onClick = { openAssistantSettings(context) }) {
-                    Text(stringResource(R.string.action_open))
-                }
-            },
-        )
-    }
-    if (recovery.enabled && recovery.status == RecoveryStatus.PERMISSION_DENIED) {
-        InfoRow(
-            title = stringResource(R.string.fix_shizuku_permission_title),
-            supporting = stringResource(R.string.fix_shizuku_permission_body),
-            actions = {
-                OutlinedButton(onClick = model::requestShizukuPermission) {
-                    Text(stringResource(R.string.action_grant))
-                }
-            },
-        )
-    }
-    if (recovery.enabled && recovery.status == RecoveryStatus.SHIZUKU_UNAVAILABLE && shizukuInstalled) {
-        InfoRow(
-            title = stringResource(R.string.fix_shizuku_unavailable_title),
-            supporting = stringResource(R.string.fix_shizuku_unavailable_body),
-            actions = {
-                OutlinedButton(onClick = { openShizuku(context) }) {
-                    Text(stringResource(R.string.action_open_shizuku))
-                }
-            },
-        )
-    }
+        @Composable
+        fun addRow(content: @Composable () -> Unit) {
+            if (needDivider) RowDivider()
+            content()
+            needDivider = true
+        }
 
-    // Standard fixes always available as reference
-    InfoRow(
-        title = stringResource(R.string.fix_restart_overlays_title),
-        supporting = stringResource(R.string.fix_restart_overlays_body),
-        actions = {
-            OutlinedButton(onClick = model::reinstallOverlays) {
-                Text(stringResource(R.string.action_restart))
+        if (!model.usageAccess && diagnostics.lastAppSwitchFailureKind == FailureKind.USAGE_ACCESS) {
+            addRow {
+                InfoRow(
+                    title = stringResource(R.string.fix_usage_access_title),
+                    supporting = stringResource(R.string.fix_usage_access_body),
+                    actions = {
+                        OutlinedButton(
+                            onClick = { openUsageAccess(context) },
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        ) {
+                            Text(stringResource(R.string.action_open))
+                        }
+                    },
+                )
             }
-        },
-    )
-    InfoRow(
-        title = stringResource(
-            if (diagnostics.serviceStatus == ServiceStatus.STOPPED) {
-                R.string.fix_service_stopped_title
-            } else {
-                R.string.fix_stopped_title
-            },
-        ),
-        supporting = stringResource(
-            if (diagnostics.serviceStatus == ServiceStatus.STOPPED) {
-                R.string.fix_service_stopped_body
-            } else {
-                R.string.fix_stopped_body
-            },
-        ),
-        actions = {
-            OutlinedButton(onClick = { openAccessibility(context) }) {
-                Text(stringResource(R.string.action_open))
+        }
+        if (diagnostics.lastCircleToSearchFailureKind == FailureKind.ASSISTANT) {
+            addRow {
+                InfoRow(
+                    title = stringResource(R.string.fix_assistant_title),
+                    supporting = stringResource(R.string.fix_assistant_body),
+                    actions = {
+                        OutlinedButton(
+                            onClick = { openAssistantSettings(context) },
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        ) {
+                            Text(stringResource(R.string.action_open))
+                        }
+                    },
+                )
             }
-        },
-    )
-    InfoRow(
-        title = stringResource(R.string.fix_greyed_out_title),
-        supporting = stringResource(R.string.fix_greyed_out_body),
-        actions = {
-            OutlinedButton(onClick = { openAppInfo(context) }) {
-                Text(stringResource(R.string.action_open_app_info))
+        }
+        if (recovery.enabled && recovery.status == RecoveryStatus.PERMISSION_DENIED) {
+            addRow {
+                InfoRow(
+                    title = stringResource(R.string.fix_shizuku_permission_title),
+                    supporting = stringResource(R.string.fix_shizuku_permission_body),
+                    actions = {
+                        OutlinedButton(
+                            onClick = model::requestShizukuPermission,
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        ) {
+                            Text(stringResource(R.string.action_grant))
+                        }
+                    },
+                )
             }
-        },
-    )
-    InfoRow(
-        title = stringResource(R.string.fix_banking_title),
-        supporting = stringResource(R.string.fix_banking_body),
-    )
+        }
+        if (recovery.enabled && recovery.status == RecoveryStatus.SHIZUKU_UNAVAILABLE && shizukuInstalled) {
+            addRow {
+                InfoRow(
+                    title = stringResource(R.string.fix_shizuku_unavailable_title),
+                    supporting = stringResource(R.string.fix_shizuku_unavailable_body),
+                    actions = {
+                        OutlinedButton(
+                            onClick = { openShizuku(context) },
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        ) {
+                            Text(stringResource(R.string.action_open_shizuku))
+                        }
+                    },
+                )
+            }
+        }
+
+        addRow {
+            InfoRow(
+                title = stringResource(R.string.fix_restart_overlays_title),
+                supporting = stringResource(R.string.fix_restart_overlays_body),
+                actions = {
+                    OutlinedButton(
+                        onClick = model::reinstallOverlays,
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.action_restart))
+                    }
+                },
+            )
+        }
+        addRow {
+            InfoRow(
+                title = stringResource(
+                    if (diagnostics.serviceStatus == ServiceStatus.STOPPED) {
+                        R.string.fix_service_stopped_title
+                    } else {
+                        R.string.fix_stopped_title
+                    },
+                ),
+                supporting = stringResource(
+                    if (diagnostics.serviceStatus == ServiceStatus.STOPPED) {
+                        R.string.fix_service_stopped_body
+                    } else {
+                        R.string.fix_stopped_body
+                    },
+                ),
+                actions = {
+                    OutlinedButton(
+                        onClick = { openAccessibility(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.action_open))
+                    }
+                },
+            )
+        }
+        addRow {
+            InfoRow(
+                title = stringResource(R.string.fix_greyed_out_title),
+                supporting = stringResource(R.string.fix_greyed_out_body),
+                actions = {
+                    OutlinedButton(
+                        onClick = { openAppInfo(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.action_open_app_info))
+                    }
+                },
+            )
+        }
+        addRow {
+            InfoRow(
+                title = stringResource(R.string.fix_banking_title),
+                supporting = stringResource(R.string.fix_banking_body),
+            )
+        }
+    }
 
     SectionHeader(stringResource(R.string.section_this_device))
-    DeviceRows(diagnostics, model.recoveryState)
+    GroupedPanel {
+        DeviceRows(diagnostics, model.recoveryState)
+    }
 
     SectionHeader(stringResource(R.string.section_last_problems))
     if (model.configuration.enabled && diagnostics.accessibilityServiceRunning && !diagnostics.overlaysInteractive) {
-        InfoRow(
+        NoticeStrip(
             title = stringResource(R.string.warn_overlays_frozen_title),
-            supporting = stringResource(R.string.warn_overlays_frozen_body),
-            actions = {
-                OutlinedButton(onClick = model::reinstallOverlays) {
-                    Text(stringResource(R.string.action_restart))
-                }
-            },
+            body = stringResource(R.string.warn_overlays_frozen_body),
+            actionLabel = stringResource(R.string.action_restart),
+            onAction = model::reinstallOverlays,
         )
     }
     val none = stringResource(R.string.diag_none)
-    ValueRow(stringResource(R.string.diag_last_failure), diagnostics.lastGlobalActionFailure ?: none)
-    ValueRow(stringResource(R.string.label_last_app_switch_failure), diagnostics.lastAppSwitchFailure ?: none)
-    ValueRow(
-        label = stringResource(R.string.diag_last_circle_to_search_failure),
-        value = diagnostics.lastCircleToSearchFailure ?: none,
-        valueTag = TestTags.DIAG_CIRCLE_TO_SEARCH_FAILURE,
-    )
-    diagnostics.lastRecordedFailure?.let { failure ->
-        InfoRow(
-            title = stringResource(R.string.diag_recorded_failure),
-            actions = {
-                OutlinedButton(
-                    onClick = model::clearFailureLog,
-                    modifier = Modifier.tagged(TestTags.ACTION_CLEAR_FAILURES),
-                ) {
-                    Text(stringResource(R.string.action_clear_failures))
-                }
-            },
+    GroupedPanel {
+        ValueRow(stringResource(R.string.diag_last_failure), diagnostics.lastGlobalActionFailure ?: none)
+        RowDivider()
+        ValueRow(stringResource(R.string.label_last_app_switch_failure), diagnostics.lastAppSwitchFailure ?: none)
+        RowDivider()
+        ValueRow(
+            label = stringResource(R.string.diag_last_circle_to_search_failure),
+            value = diagnostics.lastCircleToSearchFailure ?: none,
+            valueTag = TestTags.DIAG_CIRCLE_TO_SEARCH_FAILURE,
         )
-        val displayText = if (failure.length > DISPLAY_FAILURE_CHARS) {
-            "${failure.take(DISPLAY_FAILURE_CHARS)}\n... (${failure.length - DISPLAY_FAILURE_CHARS} more chars in clipboard report)"
-        } else {
-            failure
+        diagnostics.lastRecordedFailure?.let { failure ->
+            RowDivider()
+            InfoRow(
+                title = stringResource(R.string.diag_recorded_failure),
+                actions = {
+                    OutlinedButton(
+                        onClick = model::clearFailureLog,
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        modifier = Modifier.tagged(TestTags.ACTION_CLEAR_FAILURES),
+                    ) {
+                        Text(stringResource(R.string.action_clear_failures))
+                    }
+                },
+            )
+            val displayText = if (failure.length > DISPLAY_FAILURE_CHARS) {
+                "${failure.take(DISPLAY_FAILURE_CHARS)}\n... (${failure.length - DISPLAY_FAILURE_CHARS} more chars in clipboard report)"
+            } else {
+                failure
+            }
+            Text(
+                text = displayText,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(12.dp),
+            )
         }
-        Text(
-            text = displayText,
-            style = MaterialTheme.typography.bodySmall,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
     }
 
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = Modifier.padding(top = 4.dp),
     ) {
         OutlinedButton(
             onClick = model::copyDiagnosticReport,
+            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
             modifier = Modifier.tagged(TestTags.ACTION_COPY_REPORT),
         ) {
             Text(stringResource(R.string.action_copy_report))
@@ -215,30 +278,40 @@ private fun DeviceRows(diagnostics: Diagnostics, recoveryState: RecoveryState) {
     val yes = stringResource(R.string.value_yes)
     val no = stringResource(R.string.value_no)
     fun yesNo(value: Boolean) = if (value) yes else no
-    ValueRow(
+
+    var needDivider = false
+
+    @Composable
+    fun row(label: String, value: String) {
+        if (needDivider) RowDivider()
+        ValueRow(label, value)
+        needDivider = true
+    }
+
+    row(
         stringResource(R.string.diag_android_version),
         stringResource(R.string.value_android_version, diagnostics.androidRelease ?: unknown, diagnostics.sdkInt),
     )
-    ValueRow(
+    row(
         stringResource(R.string.diag_device),
         listOfNotNull(diagnostics.manufacturer, diagnostics.model).joinToString(" ").ifBlank { unknown },
     )
-    ValueRow(stringResource(R.string.diag_hyperos), diagnostics.hyperOsVersion ?: diagnostics.miuiVersion ?: none)
-    ValueRow(
+    row(stringResource(R.string.diag_hyperos), diagnostics.hyperOsVersion ?: diagnostics.miuiVersion ?: none)
+    row(
         stringResource(R.string.diag_navigation_mode),
         stringResource(navigationModeLabel(diagnostics.navigationMode)),
     )
-    ValueRow(stringResource(R.string.diag_service_enabled), yesNo(diagnostics.accessibilityServiceSwitchedOn))
-    ValueRow(stringResource(R.string.diag_service_bound), yesNo(diagnostics.accessibilityServiceEnabled))
-    ValueRow(stringResource(R.string.diag_service_running), yesNo(diagnostics.accessibilityServiceRunning))
-    ValueRow(stringResource(R.string.diag_overlays_active), yesNo(diagnostics.overlaysInteractive))
+    row(stringResource(R.string.diag_service_enabled), yesNo(diagnostics.accessibilityServiceSwitchedOn))
+    row(stringResource(R.string.diag_service_bound), yesNo(diagnostics.accessibilityServiceEnabled))
+    row(stringResource(R.string.diag_service_running), yesNo(diagnostics.accessibilityServiceRunning))
+    row(stringResource(R.string.diag_overlays_active), yesNo(diagnostics.overlaysInteractive))
     if (diagnostics.failedOverlayEdges.isNotEmpty()) {
-        ValueRow(
+        row(
             stringResource(R.string.diag_failed_overlay_edges),
             diagnostics.failedOverlayEdges.joinToString { it.name },
         )
     }
-    ValueRow(stringResource(R.string.diag_integration), integrationLabel(diagnostics.navigationIntegrationId))
+    row(stringResource(R.string.diag_integration), integrationLabel(diagnostics.navigationIntegrationId))
     if (diagnostics.navigationIntegrationAvailable) {
         val recoveryLabel = stringResource(
             when (recoveryState.status) {
@@ -252,7 +325,7 @@ private fun DeviceRows(diagnostics: Diagnostics, recoveryState: RecoveryState) {
                 RecoveryStatus.GESTURES_OFF -> R.string.recovery_status_gestures_off
             },
         )
-        ValueRow(stringResource(R.string.recovery_title), recoveryLabel)
+        row(stringResource(R.string.recovery_title), recoveryLabel)
     }
 }
 

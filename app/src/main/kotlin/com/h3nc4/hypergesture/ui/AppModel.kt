@@ -170,28 +170,28 @@ internal class AppModel(
             shizukuAutoEnableFailed = shizukuAutoEnableFailed,
         )
 
+    internal fun setupFacts(shizukuSkipped: Boolean = record.shizukuSkipped || shizukuPermissionDenied): SetupFacts = SetupFacts(
+        restrictedSettingsApply = RESTRICTED_SETTINGS_APPLY,
+        restrictedSettingsConfirmed = record.restrictedSettingsConfirmed,
+        serviceEverEnabled = record.serviceEverEnabled,
+        service = status,
+        batteryUnrestricted = batteryUnrestricted,
+        batteryConfirmed = record.batteryConfirmed,
+        autostartApplies = diagnostics.navigationIntegrationAvailable,
+        autostartConfirmed = record.autostartConfirmed,
+        tileAdded = record.tileAdded,
+        navigationBarChangeable = diagnostics.navigationIntegrationAvailable,
+        navigationBarHidden = diagnostics.navigationMode == NavigationMode.GESTURAL,
+        shizukuStatus = shizukuStatus,
+        shizukuInstalled = shizukuInstalled,
+        // A denied prompt falls back to the manual rows just as an explicit skip does,
+        // but it is never written down: a later grant is honoured.
+        shizukuSkipped = shizukuSkipped,
+        shizukuAutoEnableFailed = shizukuAutoEnableFailed,
+    )
+
     val checklist: SetupChecklist
-        get() = SetupChecklist.evaluate(
-            SetupFacts(
-                restrictedSettingsApply = RESTRICTED_SETTINGS_APPLY,
-                restrictedSettingsConfirmed = record.restrictedSettingsConfirmed,
-                serviceEverEnabled = record.serviceEverEnabled,
-                service = status,
-                batteryUnrestricted = batteryUnrestricted,
-                batteryConfirmed = record.batteryConfirmed,
-                autostartApplies = diagnostics.navigationIntegrationAvailable,
-                autostartConfirmed = record.autostartConfirmed,
-                tileAdded = record.tileAdded,
-                navigationBarChangeable = diagnostics.navigationIntegrationAvailable,
-                navigationBarHidden = diagnostics.navigationMode == NavigationMode.GESTURAL,
-                shizukuStatus = shizukuStatus,
-                shizukuInstalled = shizukuInstalled,
-                // A denied prompt falls back to the manual rows just as an explicit skip does,
-                // but it is never written down: a later grant is honoured.
-                shizukuSkipped = record.shizukuSkipped || shizukuPermissionDenied,
-                shizukuAutoEnableFailed = shizukuAutoEnableFailed,
-            ),
-        )
+        get() = SetupChecklist.evaluate(setupFacts())
 
     /** Whether the status card offers the manual Accessibility prompt or says Shizuku is on it. */
     val statusCardMode: StatusCardMode

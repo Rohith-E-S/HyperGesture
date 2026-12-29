@@ -23,20 +23,25 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.update.CheckFailure
@@ -57,21 +62,35 @@ internal fun UpdateStatusRow(
 ) {
     val phase = state.phase
     ListItem(
-        headlineContent = { Text(stringResource(R.string.update_status)) },
+        headlineContent = {
+            Text(
+                text = stringResource(R.string.update_status),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SupportingText(
                     text = updateMessage(state) ?: stringResource(R.string.update_not_checked),
                     modifier = Modifier.testTag(TestTags.UPDATE_STATUS),
                 )
                 if (phase is UpdatePhase.Downloading) {
                     val percent = phase.percent
+                    val barModifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(50))
                     if (percent == null) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = barModifier,
+                        )
                     } else {
                         LinearProgressIndicator(
                             progress = { percent / 100f },
-                            modifier = Modifier.fillMaxWidth(),
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = barModifier,
                         )
                     }
                 }
@@ -90,20 +109,23 @@ internal fun UpdateStatusRow(
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
                     if (phase == UpdatePhase.PermissionNeeded) {
-                        FilledTonalButton(
+                        Button(
                             onClick = onAllowInstalls,
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
                             modifier = Modifier.testTag(TestTags.UPDATE_ALLOW_INSTALLS),
                         ) { Text(stringResource(R.string.update_allow_installs)) }
                     } else if (state.offer != null) {
-                        FilledTonalButton(
+                        Button(
                             onClick = onInstall,
                             enabled = !state.busy,
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
                             modifier = Modifier.testTag(TestTags.UPDATE_INSTALL),
                         ) { Text(stringResource(R.string.update_download_install)) }
                     }
                     OutlinedButton(
                         onClick = onCheckNow,
                         enabled = !state.busy,
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
                         modifier = Modifier.testTag(TestTags.UPDATE_CHECK_NOW),
                     ) { Text(stringResource(R.string.update_check_now)) }
                 }
