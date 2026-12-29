@@ -97,10 +97,7 @@ internal fun GestureSettingsScreen(
             checked = configuration.landscapeConfirmEnabled,
             supporting = stringResource(R.string.label_landscape_confirm_body),
             tag = TestTags.SWITCH_LANDSCAPE_CONFIRM,
-        ) { updated ->
-            android.util.Log.i("HyperGesture", "switch_landscape_confirm tapped -> $updated")
-            model.update { it.copy(landscapeConfirmEnabled = updated) }
-        }
+        ) { updated -> model.update { it.copy(landscapeConfirmEnabled = updated) } }
     }
 
     SectionHeader(stringResource(R.string.section_distance_and_timing))

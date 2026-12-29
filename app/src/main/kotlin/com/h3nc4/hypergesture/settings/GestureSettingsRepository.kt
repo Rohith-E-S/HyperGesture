@@ -21,7 +21,6 @@ package com.h3nc4.hypergesture.settings
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.provider.Settings
-import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
@@ -66,14 +65,7 @@ class GestureSettingsRepository internal constructor(
         // Atomic read-modify-write on stored values: debug overrides apply to reads
         // only, so they never reach storage through a transform that preserves them.
         dataStore.updateData { preferences ->
-            val previous = toStoredConfiguration(preferences)
-            val updated = transform(previous)
-            if (previous.landscapeConfirmEnabled != updated.landscapeConfirmEnabled) {
-                Log.i(
-                    "HyperGesture",
-                    "landscapeConfirm changed ${previous.landscapeConfirmEnabled} -> ${updated.landscapeConfirmEnabled}",
-                )
-            }
+            val updated = transform(toStoredConfiguration(preferences))
             preferences.toMutablePreferences().apply {
                 this[ENABLED] = updated.enabled
                 this[EDGE_WIDTH_DP] = updated.edgeWidthDp
