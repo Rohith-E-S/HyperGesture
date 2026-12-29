@@ -18,6 +18,7 @@
 package com.h3nc4.hypergesture.ui
 
 import android.view.ViewConfiguration
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,49 +30,66 @@ import com.h3nc4.hypergesture.R
 internal fun CircleToSearchScreen(model: AppModel) {
     val context = LocalContext.current
     val configuration = model.configuration
-    ToggleRow(
-        label = stringResource(R.string.label_circle_to_search),
-        checked = configuration.circleToSearchEnabled,
-        tag = TestTags.SWITCH_CIRCLE_TO_SEARCH,
-    ) { updated -> model.update { it.copy(circleToSearchEnabled = updated) } }
+    GroupedPanel {
+        ToggleRow(
+            label = stringResource(R.string.label_circle_to_search),
+            checked = configuration.circleToSearchEnabled,
+            tag = TestTags.SWITCH_CIRCLE_TO_SEARCH,
+        ) { updated -> model.update { it.copy(circleToSearchEnabled = updated) } }
+    }
     FootNote(stringResource(R.string.section_circle_to_search_body))
     if (!configuration.circleToSearchEnabled) return
 
     SectionHeader(stringResource(R.string.section_timing))
-    ToggleRow(
-        label = stringResource(R.string.label_circle_to_search_system_timing),
-        supporting = stringResource(R.string.value_ms, ViewConfiguration.getLongPressTimeout()),
-        checked = configuration.circleToSearchFollowsSystemTiming,
-    ) { updated -> model.update { it.copy(circleToSearchFollowsSystemTiming = updated) } }
-    if (!configuration.circleToSearchFollowsSystemTiming) {
-        ThresholdSlider(
-            label = stringResource(R.string.label_circle_to_search_hold),
-            value = configuration.circleToSearchHoldMs.toFloat(),
-            range = 250f..1500f,
-            formatter = { stringResource(R.string.value_ms, it) },
-        ) { updated -> model.update { it.copy(circleToSearchHoldMs = updated.toLong()) } }
+    GroupedPanel {
+        ToggleRow(
+            label = stringResource(R.string.label_circle_to_search_system_timing),
+            supporting = stringResource(R.string.value_ms, ViewConfiguration.getLongPressTimeout()),
+            checked = configuration.circleToSearchFollowsSystemTiming,
+        ) { updated -> model.update { it.copy(circleToSearchFollowsSystemTiming = updated) } }
+        if (!configuration.circleToSearchFollowsSystemTiming) {
+            RowDivider()
+            ThresholdSlider(
+                label = stringResource(R.string.label_circle_to_search_hold),
+                value = configuration.circleToSearchHoldMs.toFloat(),
+                range = 250f..1500f,
+                formatter = { stringResource(R.string.value_ms, it) },
+            ) { updated -> model.update { it.copy(circleToSearchHoldMs = updated.toLong()) } }
+        }
     }
+
     SectionHeader(stringResource(R.string.section_needs))
-    InfoRow(
-        title = stringResource(R.string.label_assistant),
-        supporting = stringResource(
-            when (model.assistant) {
-                Assistant.GOOGLE -> R.string.assistant_google
-                Assistant.OTHER -> R.string.assistant_other
-                Assistant.UNKNOWN -> R.string.label_circle_to_search_assistant
+    GroupedPanel {
+        InfoRow(
+            title = stringResource(R.string.label_assistant),
+            supporting = stringResource(
+                when (model.assistant) {
+                    Assistant.GOOGLE -> R.string.assistant_google
+                    Assistant.OTHER -> R.string.assistant_other
+                    Assistant.UNKNOWN -> R.string.label_circle_to_search_assistant
+                },
+            ),
+            trailing = if (model.assistant == Assistant.GOOGLE) {
+                { StatusChip(stringResource(R.string.assistant_google), Tone.GOOD) }
+            } else {
+                null
             },
-        ),
-        actions = if (model.assistant == Assistant.GOOGLE) {
-            null
-        } else {
-            {
-                OutlinedButton(onClick = { openAssistantSettings(context) }) {
-                    Text(stringResource(R.string.action_open_assistant_settings))
+            actions = if (model.assistant == Assistant.GOOGLE) {
+                null
+            } else {
+                {
+                    OutlinedButton(
+                        onClick = { openAssistantSettings(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.action_open_assistant_settings))
+                    }
                 }
-            }
-        },
-    )
-    LastProblem(model.diagnostics.lastCircleToSearchFailure)
+            },
+        )
+        RowDivider()
+        LastProblem(model.diagnostics.lastCircleToSearchFailure)
+    }
 }
 
 @Composable

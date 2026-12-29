@@ -18,17 +18,14 @@
 package com.h3nc4.hypergesture.ui
 
 import android.os.Build
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,12 +51,10 @@ internal fun StatusBlock(model: AppModel) {
     val context = LocalContext.current
     val status = model.status
     val configuration = model.configuration
-    // The switch is off: the strips are gone by choice, so there is no accessibility action to
-    // offer. A stopped service keeps its own state below, whatever the switch says.
     val cardMode = model.statusCardMode
     val paused = cardMode == StatusCardMode.PAUSED && status != ServiceStatus.STOPPED
-    // Shizuku is turning the service on, or is about to: the manual prompt would fight it.
     val shizukuWorking = cardMode == StatusCardMode.SHIZUKU
+    val isLive = status == ServiceStatus.WORKING && !paused
     val title = when {
         paused -> R.string.status_paused
         else -> when (status) {
@@ -77,33 +72,25 @@ internal fun StatusBlock(model: AppModel) {
             ServiceStatus.WORKING -> workingBody(configuration)
         }
     }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
+
+    GroupedPanel {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .background(
-                            if (status == ServiceStatus.WORKING && !paused) success else warning,
-                            CircleShape,
-                        ),
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatusDot(color = if (isLive) success else warning, size = 10.dp)
                 Text(
                     text = stringResource(title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .padding(start = 10.dp)
-                        .testTag(TestTags.SERVICE_STATUS),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag(TestTags.SERVICE_STATUS),
                 )
             }
             Text(
@@ -111,48 +98,74 @@ internal fun StatusBlock(model: AppModel) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
             // Gestures off and the bar still hidden is the one state with no navigation at
             // all, so it says so and offers the way back rather than leaving it in a toast.
             if (paused && model.diagnostics.navigationMode == NavigationMode.GESTURAL) {
                 Text(
                     text = stringResource(R.string.status_paused_bar_hidden),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (model.integration.isSupported()) {
-                    TextButton(onClick = { model.openNavigationSettings() }) {
+                    TextButton(
+                        onClick = { model.openNavigationSettings() },
+                        contentPadding = PaddingValues(horizontal = 0.dp),
+                    ) {
                         Text(stringResource(R.string.action_open_navigation_settings))
                     }
                 }
             }
+
             when (status) {
-                // The manual prompt asks for something Shizuku is already doing, or for
-                // something the switch has deliberately turned off.
                 ServiceStatus.OFF -> if (!shizukuWorking && !paused) {
-                    Button(onClick = { openAccessibility(context) }) {
-                        Text(stringResource(R.string.action_turn_on))
+                    Button(
+                        onClick = { openAccessibility(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_turn_on),
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
-                    // Restricted settings arrived in Android 13, for apps installed outside a store.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         Text(
                             text = stringResource(R.string.status_restricted_hint),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = { openAppInfo(context) }) {
+                        TextButton(
+                            onClick = { openAppInfo(context) },
+                            contentPadding = PaddingValues(horizontal = 0.dp),
+                        ) {
                             Text(stringResource(R.string.action_open_app_info))
                         }
                     }
                 }
                 ServiceStatus.STOPPED -> if (!shizukuWorking) {
-                    Button(onClick = { openAccessibility(context) }) {
-                        Text(stringResource(R.string.action_fix))
+                    Button(
+                        onClick = { openAccessibility(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_fix),
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
                 ServiceStatus.WORKING -> {
                     if (configuration.enabled && !model.diagnostics.overlaysInteractive) {
-                        Button(onClick = model::reinstallOverlays) {
-                            Text(stringResource(R.string.action_restart))
+                        Button(
+                            onClick = model::reinstallOverlays,
+                            shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                            modifier = Modifier.padding(top = 4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_restart),
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
