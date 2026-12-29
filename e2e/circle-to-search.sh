@@ -48,7 +48,7 @@ restore() {
     # shellcheck disable=SC2310 # a cleanup that fails must not hide the suite's own verdict
     set_toggle_id switch_circle_to_search true >/dev/null 2>&1 || true
   fi
-  "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep 'landscapeConfirm' | tail -6 >&2 || true
+  "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep -E 'landscapeConfirm changed|switch_landscape_confirm' >&2 || true
 }
 trap restore INT TERM EXIT
 
@@ -162,5 +162,5 @@ if [ -n "${launch_failed}" ]; then
   esac
 fi
 
-"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep 'landscapeConfirm' | tail -10 >&2 || true
+"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep -E 'landscapeConfirm changed|switch_landscape_confirm|strip BOTTOM installed' | head -30 >&2 || true
 report "CIRCLE TO SEARCH"
