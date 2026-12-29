@@ -523,7 +523,8 @@ internal fun EdgeZonePreviewOverlay(
                 }
                 EdgePreviewMode.SIDE_SWIPE -> {
                     geometry.leftStrip?.let { strip ->
-                        val reach = (strip.right + geometry.leftSwipeDistancePx).coerceAtMost(size.width * 0.6f)
+                        val maxReach = maxOf(strip.right, size.width * 0.6f)
+                        val reach = (strip.right + geometry.leftSwipeDistancePx).coerceIn(strip.right, maxReach)
                         val travelBand = RectBounds(0f, strip.top, reach, strip.bottom)
                         drawEdgeBand(travelBand, screenPath, StripOuterEdge.LEFT, primary, 0.16f * alpha, 0.5f * alpha, borderPx, innerCornerPx)
                         drawEdgeBand(strip, screenPath, StripOuterEdge.LEFT, primary, stripFillAlpha, stripBorderAlpha, borderPx, innerCornerPx)
@@ -535,7 +536,8 @@ internal fun EdgeZonePreviewOverlay(
                         )
                     }
                     geometry.rightStrip?.let { strip ->
-                        val reach = (strip.left - geometry.rightSwipeDistancePx).coerceAtLeast(size.width * 0.4f)
+                        val minReach = minOf(strip.left, size.width * 0.4f)
+                        val reach = (strip.left - geometry.rightSwipeDistancePx).coerceIn(minReach, strip.left)
                         val travelBand = RectBounds(reach, strip.top, size.width, strip.bottom)
                         drawEdgeBand(travelBand, screenPath, StripOuterEdge.RIGHT, primary, 0.16f * alpha, 0.5f * alpha, borderPx, innerCornerPx)
                         drawEdgeBand(strip, screenPath, StripOuterEdge.RIGHT, primary, stripFillAlpha, stripBorderAlpha, borderPx, innerCornerPx)
@@ -549,7 +551,8 @@ internal fun EdgeZonePreviewOverlay(
                 }
                 EdgePreviewMode.BOTTOM_SWIPE -> {
                     val strip = geometry.bottomStrip
-                    val reach = (strip.top - geometry.bottomSwipeDistancePx).coerceAtLeast(size.height * 0.35f)
+                    val minReach = minOf(strip.top, size.height * 0.35f)
+                    val reach = (strip.top - geometry.bottomSwipeDistancePx).coerceIn(minReach, strip.top)
                     val travelBand = RectBounds(strip.left, reach, strip.right, size.height)
                     drawEdgeBand(travelBand, screenPath, StripOuterEdge.BOTTOM, primary, 0.16f * alpha, 0.5f * alpha, borderPx, innerCornerPx)
                     drawEdgeBand(strip, screenPath, StripOuterEdge.BOTTOM, primary, stripFillAlpha, stripBorderAlpha, borderPx, innerCornerPx)
