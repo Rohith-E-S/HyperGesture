@@ -17,385 +17,510 @@
 
 package com.h3nc4.hypergesture.ui
 
-import androidx.compose.animation.core.LinearEasing
+import android.content.ContentResolver
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.h3nc4.hypergesture.ui.theme.success
-import com.h3nc4.hypergesture.ui.theme.successContainer
+import com.h3nc4.hypergesture.R
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.hypot
+
+internal enum class PreviewGesture { LEFT_BACK, RIGHT_BACK, HOME, RECENTS }
 
 /**
- * Stylized phone illustration highlighting the three edge gesture zones
- * (left/right Back swipes and bottom Home/Recents swipe) with a gentle pulse.
+ * Architectural edge-gesture diagram echoing HyperGesture's launcher mark (crisp vertical edge bar
+ * plus geometric directional arrow). Supports real touch swipes so users can feel Back, Home, and
+ * Recents right inside the walkthrough without leaving the screen.
  */
 @Composable
-internal fun GesturePhoneHero(modifier: Modifier = Modifier) {
+internal fun GestureEdgeCanvas(
+    interactive: Boolean,
+    height: Dp,
+    modifier: Modifier = Modifier,
+    showIdleCue: Boolean = false,
+    showHintCaption: Boolean = false,
+) {
+    val context = LocalContext.current
+    val animationsEnabled = remember(context) { animationsEnabled(context.contentResolver) }
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+
     val primary = MaterialTheme.colorScheme.primary
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val surface = MaterialTheme.colorScheme.surface
-    val surfaceHigh = MaterialTheme.colorScheme.surfaceContainerHigh
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val onSurfaceMuted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+    val surfaceLow = MaterialTheme.colorScheme.surfaceContainerLow
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val transition = rememberInfiniteTransition(label = "hero_pulse")
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "swipe_progress",
-    )
+    var activeTouchStart by remember { mutableStateOf<Offset?>(null) }
+    var activeTouchCurrent by remember { mutableStateOf<Offset?>(null) }
+    var lastTriggered by remember { mutableStateOf<PreviewGesture?>(null) }
+    var holdingForRecents by remember { mutableStateOf(false) }
+    val feedbackAlpha = remember { Animatable(0f) }
 
-    Canvas(modifier = modifier.size(width = 216.dp, height = 228.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
+    val backLabel = stringResource(R.string.gesture_back_name)
+    val homeLabel = stringResource(R.string.value_home_label)
+    val recentsLabel = stringResource(R.string.value_recents_label)
+    val tryHint = stringResource(R.string.onboarding_try_pad_hint)
 
-        // Soft ambient glow behind the phone
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(primaryContainer.copy(alpha = 0.85f), Color.Transparent),
-                center = center,
-                radius = size.minDimension * 0.56f,
+    val labelFor: (PreviewGesture) -> String = { gesture ->
+        when (gesture) {
+            PreviewGesture.LEFT_BACK, PreviewGesture.RIGHT_BACK -> backLabel
+            PreviewGesture.HOME -> homeLabel
+            PreviewGesture.RECENTS -> recentsLabel
+        }
+    }
+
+    // Gentle single-gesture cue cycle when idle (skipped when reduced motion is active).
+    val cueProgress = if (showIdleCue && animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "edge_cue")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 5_400, easing = { it }),
+                repeatMode = RepeatMode.Restart,
             ),
-            radius = size.minDimension * 0.56f,
-            center = center,
+            label = "edge_cue_phase",
         )
-
-        val phoneW = size.width * 0.52f
-        val phoneH = size.height * 0.88f
-        val phoneLeft = (size.width - phoneW) / 2f
-        val phoneTop = (size.height - phoneH) / 2f
-        val corner = CornerRadius(24.dp.toPx(), 24.dp.toPx())
-
-        // Phone shell
-        drawRoundRect(
-            color = surface,
-            topLeft = Offset(phoneLeft, phoneTop),
-            size = Size(phoneW, phoneH),
-            cornerRadius = corner,
-        )
-        drawRoundRect(
-            color = outline,
-            topLeft = Offset(phoneLeft, phoneTop),
-            size = Size(phoneW, phoneH),
-            cornerRadius = corner,
-            style = Stroke(width = 2.dp.toPx()),
-        )
-
-        // Minimal camera notch pill
-        val pillW = 26.dp.toPx()
-        val pillH = 5.dp.toPx()
-        drawRoundRect(
-            color = outline.copy(alpha = 0.65f),
-            topLeft = Offset(center.x - pillW / 2f, phoneTop + 10.dp.toPx()),
-            size = Size(pillW, pillH),
-            cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
-        )
-
-        // Subtle mock content lines inside screen
-        val contentLeft = phoneLeft + 18.dp.toPx()
-        val contentW = phoneW - 36.dp.toPx()
-        drawRoundRect(
-            color = surfaceHigh,
-            topLeft = Offset(contentLeft, phoneTop + 34.dp.toPx()),
-            size = Size(contentW, 38.dp.toPx()),
-            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-        )
-        drawRoundRect(
-            color = onSurfaceMuted,
-            topLeft = Offset(contentLeft, phoneTop + 86.dp.toPx()),
-            size = Size(contentW * 0.72f, 8.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-        )
-        drawRoundRect(
-            color = onSurfaceMuted.copy(alpha = 0.16f),
-            topLeft = Offset(contentLeft, phoneTop + 102.dp.toPx()),
-            size = Size(contentW * 0.9f, 8.dp.toPx()),
-            cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-        )
-        drawRoundRect(
-            color = surfaceHigh.copy(alpha = 0.7f),
-            topLeft = Offset(contentLeft, phoneTop + 124.dp.toPx()),
-            size = Size(contentW, 30.dp.toPx()),
-            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-        )
-
-        // Active edge strips (left, right, bottom)
-        val stripThickness = 4.dp.toPx()
-        val sideStripTop = phoneTop + phoneH * 0.34f
-        val sideStripH = phoneH * 0.34f
-        drawRoundRect(
-            color = primary.copy(alpha = 0.35f),
-            topLeft = Offset(phoneLeft + 2.dp.toPx(), sideStripTop),
-            size = Size(stripThickness, sideStripH),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-        )
-        drawRoundRect(
-            color = primary.copy(alpha = 0.35f),
-            topLeft = Offset(phoneLeft + phoneW - stripThickness - 2.dp.toPx(), sideStripTop),
-            size = Size(stripThickness, sideStripH),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-        )
-        val handleW = phoneW * 0.42f
-        drawRoundRect(
-            color = primary,
-            topLeft = Offset(center.x - handleW / 2f, phoneTop + phoneH - 12.dp.toPx()),
-            size = Size(handleW, 3.5.dp.toPx()),
-            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
-        )
-
-        // Gentle inward swipe arrow (left edge)
-        val sideAlpha = (1f - kotlin.math.abs(pulse * 2f - 1f)).coerceIn(0.3f, 1f)
-        val leftY = sideStripTop + sideStripH / 2f
-        val travel = 14.dp.toPx() * (0.35f + 0.65f * pulse)
-        val leftStart = Offset(phoneLeft - 14.dp.toPx(), leftY)
-        val leftTip = Offset(phoneLeft + 8.dp.toPx() + travel, leftY)
-        drawLine(
-            color = primary.copy(alpha = sideAlpha),
-            start = leftStart,
-            end = leftTip,
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-        drawPath(
-            path = Path().apply {
-                moveTo(leftTip.x - 6.dp.toPx(), leftTip.y - 6.dp.toPx())
-                lineTo(leftTip.x, leftTip.y)
-                lineTo(leftTip.x - 6.dp.toPx(), leftTip.y + 6.dp.toPx())
-            },
-            color = primary.copy(alpha = sideAlpha),
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // Gentle inward swipe arrow (right edge)
-        val rightStart = Offset(phoneLeft + phoneW + 14.dp.toPx(), leftY)
-        val rightTip = Offset(phoneLeft + phoneW - 8.dp.toPx() - travel, leftY)
-        drawLine(
-            color = primary.copy(alpha = sideAlpha),
-            start = rightStart,
-            end = rightTip,
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-        drawPath(
-            path = Path().apply {
-                moveTo(rightTip.x + 6.dp.toPx(), rightTip.y - 6.dp.toPx())
-                lineTo(rightTip.x, rightTip.y)
-                lineTo(rightTip.x + 6.dp.toPx(), rightTip.y + 6.dp.toPx())
-            },
-            color = primary.copy(alpha = sideAlpha),
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // Gentle upward swipe arrow (bottom edge)
-        val upStart = Offset(center.x, phoneTop + phoneH - 16.dp.toPx())
-        val upTip = Offset(center.x, phoneTop + phoneH - 28.dp.toPx() - travel * 0.85f)
-        drawLine(
-            color = primary.copy(alpha = sideAlpha),
-            start = upStart,
-            end = upTip,
-            strokeWidth = 3.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-        drawPath(
-            path = Path().apply {
-                moveTo(upTip.x - 6.dp.toPx(), upTip.y + 6.dp.toPx())
-                lineTo(upTip.x, upTip.y)
-                lineTo(upTip.x + 6.dp.toPx(), upTip.y + 6.dp.toPx())
-            },
-            color = primary.copy(alpha = sideAlpha),
-            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
+        value
+    } else {
+        -1f
     }
-}
 
-/** Clean badge illustration for the reliability / keep-running step. */
-@Composable
-internal fun ReliabilityShieldBadge(modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
+    LaunchedEffect(lastTriggered) {
+        if (lastTriggered != null) {
+            feedbackAlpha.snapTo(1f)
+            delay(900L)
+            feedbackAlpha.animateTo(0f, tween(320, easing = FastOutSlowInEasing))
+            lastTriggered = null
+        }
+    }
 
-    Canvas(modifier = modifier.size(72.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(color = primaryContainer.copy(alpha = 0.5f), radius = size.minDimension * 0.5f, center = center)
-        drawCircle(color = primaryContainer, radius = size.minDimension * 0.36f, center = center)
+    val swipeThresholdPx = with(density) { 42.dp.toPx() }
+    val edgeBandPx = with(density) { 48.dp.toPx() }
 
-        val w = size.width * 0.32f
-        val h = size.height * 0.36f
-        val top = center.y - h * 0.48f
-        val shield = Path().apply {
-            moveTo(center.x, top)
-            lineTo(center.x + w * 0.62f, top + h * 0.18f)
-            lineTo(center.x + w * 0.52f, top + h * 0.66f)
-            cubicTo(
-                center.x + w * 0.42f,
-                top + h * 0.86f,
-                center.x + w * 0.16f,
-                top + h * 0.96f,
-                center.x,
-                top + h,
+    val interactionModifier = if (interactive) {
+        Modifier.pointerInput(swipeThresholdPx, edgeBandPx) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val start = down.position
+                val w = size.width.toFloat()
+                val h = size.height.toFloat()
+                val fromLeft = start.x <= edgeBandPx
+                val fromRight = start.x >= w - edgeBandPx
+                val fromBottom = start.y >= h - edgeBandPx
+
+                if (!fromLeft && !fromRight && !fromBottom) return@awaitEachGesture
+
+                activeTouchStart = start
+                activeTouchCurrent = start
+                holdingForRecents = false
+                var triggered: PreviewGesture? = null
+                var holdJob: Job? = null
+
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) {
+                        holdJob?.cancel()
+                        if (triggered == null && fromBottom && (start.y - change.position.y) >= swipeThresholdPx) {
+                            triggered = PreviewGesture.HOME
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        break
+                    }
+                    change.consume()
+                    val pos = change.position
+                    activeTouchCurrent = pos
+                    val dx = pos.x - start.x
+                    val dy = start.y - pos.y
+
+                    if (triggered == null) {
+                        when {
+                            fromLeft && dx >= swipeThresholdPx && abs(dx) > abs(dy) -> {
+                                triggered = PreviewGesture.LEFT_BACK
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            fromRight && -dx >= swipeThresholdPx && abs(dx) > abs(dy) -> {
+                                triggered = PreviewGesture.RIGHT_BACK
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            fromBottom && dy >= swipeThresholdPx && abs(dy) >= abs(dx) && holdJob == null -> {
+                                holdJob = scope.launch {
+                                    delay(HOLD_FOR_RECENTS_MS)
+                                    holdingForRecents = true
+                                    triggered = PreviewGesture.RECENTS
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                activeTouchStart = null
+                activeTouchCurrent = null
+                holdingForRecents = false
+                if (triggered != null) {
+                    lastTriggered = triggered
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(20.dp))
+            .background(surfaceLow)
+            .then(interactionModifier),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val inset = 14.dp.toPx()
+            val frameLeft = inset
+            val frameTop = inset
+            val frameW = size.width - inset * 2f
+            val frameH = size.height - inset * 2f
+            val frameRight = frameLeft + frameW
+            val frameBottom = frameTop + frameH
+            val frameCorner = CornerRadius(14.dp.toPx(), 14.dp.toPx())
+
+            // Clean inner plane — no fake wallpaper or skeleton content blocks.
+            drawRoundRect(
+                color = surface,
+                topLeft = Offset(frameLeft, frameTop),
+                size = Size(frameW, frameH),
+                cornerRadius = frameCorner,
             )
-            cubicTo(
-                center.x - w * 0.16f,
-                top + h * 0.96f,
-                center.x - w * 0.42f,
-                top + h * 0.86f,
-                center.x - w * 0.52f,
-                top + h * 0.66f,
+            drawRoundRect(
+                color = outlineVariant,
+                topLeft = Offset(frameLeft, frameTop),
+                size = Size(frameW, frameH),
+                cornerRadius = frameCorner,
+                style = Stroke(width = 1.dp.toPx()),
             )
-            lineTo(center.x - w * 0.62f, top + h * 0.18f)
-            close()
-        }
-        drawPath(
-            path = shield,
-            color = primary,
-            style = Stroke(width = 2.6.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round),
-        )
-        // Check inside shield
-        val check = Path().apply {
-            moveTo(center.x - 5.dp.toPx(), center.y + 0.5.dp.toPx())
-            lineTo(center.x - 1.dp.toPx(), center.y + 4.5.dp.toPx())
-            lineTo(center.x + 6.dp.toPx(), center.y - 3.5.dp.toPx())
-        }
-        drawPath(
-            path = check,
-            color = onPrimaryContainer,
-            style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Round, cap = StrokeCap.Round),
-        )
-    }
-}
 
-/** Clean celebration badge shown once gestures are active. */
-@Composable
-internal fun SuccessCheckBadge(modifier: Modifier = Modifier) {
-    val fg = success
-    val bg = successContainer
+            // Active edge strips (the three real HyperGesture touch zones).
+            val sideStripH = frameH * 0.44f
+            val sideStripTop = frameTop + (frameH - sideStripH) / 2f
+            val stripW = 3.5.dp.toPx()
+            val handleW = frameW * 0.28f
+            val centerX = frameLeft + frameW / 2f
+            val centerY = frameTop + frameH / 2f
 
-    Canvas(modifier = modifier.size(72.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(color = bg.copy(alpha = 0.55f), radius = size.minDimension * 0.5f, center = center)
-        drawCircle(color = bg, radius = size.minDimension * 0.36f, center = center)
-        drawPath(
-            path = Path().apply {
-                moveTo(center.x - 11.dp.toPx(), center.y + 1.dp.toPx())
-                lineTo(center.x - 3.dp.toPx(), center.y + 9.dp.toPx())
-                lineTo(center.x + 12.dp.toPx(), center.y - 7.dp.toPx())
-            },
-            color = fg,
-            style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-    }
-}
+            val idle = activeTouchStart == null && lastTriggered == null
+            val activePhase = if (cueProgress >= 0f && idle) cueProgress.toInt() else -1
+            val localPhase = if (cueProgress >= 0f && idle) cueProgress - activePhase else 0f
+            // Smooth travel with gentle fade in/out so nothing snaps harshly.
+            val easedTravel = FastOutSlowInEasing.transform((localPhase / 0.72f).coerceIn(0f, 1f))
+            val phaseAlpha = when {
+                cueProgress < 0f || !idle -> 1f
+                localPhase < 0.14f -> localPhase / 0.14f
+                localPhase < 0.68f -> 1f
+                localPhase < 0.88f -> 1f - (localPhase - 0.68f) / 0.20f
+                else -> 0f
+            }.coerceIn(0f, 1f)
 
-/** Minimal bolt badge for automatic Shizuku setup. */
-@Composable
-internal fun AutoSetupBadge(modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+            val leftStripColor = if (lastTriggered == PreviewGesture.LEFT_BACK || activePhase == 0) {
+                primary
+            } else {
+                primary.copy(alpha = 0.42f)
+            }
+            val rightStripColor = if (lastTriggered == PreviewGesture.RIGHT_BACK || activePhase == 1) {
+                primary
+            } else {
+                primary.copy(alpha = 0.42f)
+            }
+            val bottomStripColor = if (
+                lastTriggered == PreviewGesture.HOME ||
+                lastTriggered == PreviewGesture.RECENTS ||
+                activePhase == 2
+            ) {
+                primary
+            } else {
+                primary.copy(alpha = if (interactive) 0.72f else 0.52f)
+            }
 
-    Canvas(modifier = modifier.size(72.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        drawCircle(color = primaryContainer.copy(alpha = 0.5f), radius = size.minDimension * 0.5f, center = center)
-        drawCircle(color = primaryContainer, radius = size.minDimension * 0.36f, center = center)
-        val bolt = Path().apply {
-            moveTo(center.x + 2.dp.toPx(), center.y - 13.dp.toPx())
-            lineTo(center.x - 8.dp.toPx(), center.y + 1.dp.toPx())
-            lineTo(center.x - 1.dp.toPx(), center.y + 1.dp.toPx())
-            lineTo(center.x - 2.dp.toPx(), center.y + 13.dp.toPx())
-            lineTo(center.x + 8.dp.toPx(), center.y - 1.dp.toPx())
-            lineTo(center.x + 1.dp.toPx(), center.y - 1.dp.toPx())
-            close()
-        }
-        drawPath(path = bolt, color = primary)
-    }
-}
+            // Left edge bar (launcher-icon anchor)
+            drawRoundRect(
+                color = leftStripColor,
+                topLeft = Offset(frameLeft + 4.dp.toPx(), sideStripTop),
+                size = Size(stripW, sideStripH),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            )
+            // Right edge bar
+            drawRoundRect(
+                color = rightStripColor,
+                topLeft = Offset(frameRight - stripW - 4.dp.toPx(), sideStripTop),
+                size = Size(stripW, sideStripH),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            )
+            // Bottom gesture handle
+            drawRoundRect(
+                color = bottomStripColor,
+                topLeft = Offset(centerX - handleW / 2f, frameBottom - 10.dp.toPx()),
+                size = Size(handleW, 3.5.dp.toPx()),
+                cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            )
 
-/** Small icon showing a single gesture direction cleanly inside the reference card. */
-@Composable
-internal fun MiniGestureIcon(kind: MiniGestureKind, modifier: Modifier = Modifier) {
-    val primary = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.primaryContainer
+            // Crisp architectural baseline arrow cues.
+            val stroke = 2.6.dp.toPx()
+            val arrowLen = 30.dp.toPx()
+            val arrowOffset = 18.dp.toPx()
+            val midY = sideStripTop + sideStripH / 2f
 
-    Canvas(modifier = modifier.size(36.dp)) {
-        drawRoundRect(
-            color = track,
-            size = size,
-            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-        )
-        val c = Offset(size.width / 2f, size.height / 2f)
-        when (kind) {
-            MiniGestureKind.BACK -> {
-                drawLine(
-                    color = primary,
-                    start = Offset(7.dp.toPx(), c.y),
-                    end = Offset(size.width - 10.dp.toPx(), c.y),
-                    strokeWidth = 2.4.dp.toPx(),
-                    cap = StrokeCap.Round,
+            if (idle && cueProgress >= 0f) {
+                // Calm sequential cue: one arrow travels per beat.
+                val slide = arrowOffset * easedTravel
+                when (activePhase) {
+                    0 -> {
+                        val sx = frameLeft + 14.dp.toPx()
+                        drawArrow(
+                            start = Offset(sx, midY),
+                            end = Offset(sx + 18.dp.toPx() + slide, midY),
+                            color = primary.copy(alpha = phaseAlpha),
+                            strokeWidth = stroke,
+                        )
+                    }
+                    1 -> {
+                        val sx = frameRight - 14.dp.toPx()
+                        drawArrow(
+                            start = Offset(sx, midY),
+                            end = Offset(sx - 18.dp.toPx() - slide, midY),
+                            color = primary.copy(alpha = phaseAlpha),
+                            strokeWidth = stroke,
+                        )
+                    }
+                    2 -> {
+                        val sy = frameBottom - 18.dp.toPx()
+                        drawArrow(
+                            start = Offset(centerX, sy),
+                            end = Offset(centerX, sy - 20.dp.toPx() - slide),
+                            color = primary.copy(alpha = phaseAlpha),
+                            strokeWidth = stroke,
+                        )
+                    }
+                }
+            } else if (idle) {
+                // Static restrained directional markers (used on Finish pad and with reduced motion).
+                drawArrow(
+                    start = Offset(frameLeft + 16.dp.toPx(), midY),
+                    end = Offset(frameLeft + 16.dp.toPx() + arrowLen * 0.75f, midY),
+                    color = primary.copy(alpha = 0.6f),
+                    strokeWidth = stroke,
                 )
-                drawPath(
-                    path = Path().apply {
-                        moveTo(size.width - 15.dp.toPx(), c.y - 5.dp.toPx())
-                        lineTo(size.width - 10.dp.toPx(), c.y)
-                        lineTo(size.width - 15.dp.toPx(), c.y + 5.dp.toPx())
-                    },
-                    color = primary,
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                drawArrow(
+                    start = Offset(frameRight - 16.dp.toPx(), midY),
+                    end = Offset(frameRight - 16.dp.toPx() - arrowLen * 0.75f, midY),
+                    color = primary.copy(alpha = 0.6f),
+                    strokeWidth = stroke,
+                )
+                drawArrow(
+                    start = Offset(centerX, frameBottom - 20.dp.toPx()),
+                    end = Offset(centerX, frameBottom - 20.dp.toPx() - arrowLen * 0.75f),
+                    color = primary.copy(alpha = 0.7f),
+                    strokeWidth = stroke,
                 )
             }
-            MiniGestureKind.HOME -> {
+
+            // Live user finger trail inside the frame.
+            val start = activeTouchStart
+            val current = activeTouchCurrent
+            if (start != null && current != null) {
+                val clampedCurrent = Offset(
+                    current.x.coerceIn(frameLeft + 8.dp.toPx(), frameRight - 8.dp.toPx()),
+                    current.y.coerceIn(frameTop + 8.dp.toPx(), frameBottom - 8.dp.toPx()),
+                )
                 drawLine(
-                    color = primary,
-                    start = Offset(c.x, size.height - 8.dp.toPx()),
-                    end = Offset(c.x, 10.dp.toPx()),
-                    strokeWidth = 2.4.dp.toPx(),
+                    color = primaryContainer,
+                    start = start,
+                    end = clampedCurrent,
+                    strokeWidth = 10.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
-                drawPath(
-                    path = Path().apply {
-                        moveTo(c.x - 5.dp.toPx(), 15.dp.toPx())
-                        lineTo(c.x, 10.dp.toPx())
-                        lineTo(c.x + 5.dp.toPx(), 15.dp.toPx())
-                    },
+                drawArrow(
+                    start = start,
+                    end = clampedCurrent,
                     color = primary,
-                    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    strokeWidth = 3.dp.toPx(),
                 )
+                if (holdingForRecents) {
+                    drawCircle(
+                        color = primary.copy(alpha = 0.25f),
+                        radius = 18.dp.toPx(),
+                        center = clampedCurrent,
+                    )
+                }
             }
-            MiniGestureKind.RECENTS -> {
-                drawLine(
-                    color = primary,
-                    start = Offset(c.x, size.height - 8.dp.toPx()),
-                    end = Offset(c.x, 13.dp.toPx()),
-                    strokeWidth = 2.4.dp.toPx(),
-                    cap = StrokeCap.Round,
-                )
+
+            // Subtle confirmation ring when a gesture fires.
+            if (lastTriggered != null && feedbackAlpha.value > 0.01f) {
                 drawCircle(
-                    color = primary,
-                    radius = 4.dp.toPx(),
-                    center = Offset(c.x, 12.dp.toPx()),
+                    color = primaryContainer.copy(alpha = feedbackAlpha.value * 0.7f),
+                    radius = 28.dp.toPx() + (1f - feedbackAlpha.value) * 14.dp.toPx(),
+                    center = Offset(centerX, centerY),
                 )
             }
+        }
+
+        // Centered status readout inside the interactive pad (quiet until triggered).
+        val centerText = lastTriggered?.let(labelFor) ?: if (showHintCaption && activeTouchStart == null) {
+            tryHint
+        } else {
+            null
+        }
+        if (centerText != null) {
+            val isTriggered = lastTriggered != null
+            Text(
+                text = centerText,
+                style = if (isTriggered) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodySmall,
+                fontWeight = if (isTriggered) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isTriggered) onSurface else onSurfaceVariant,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 36.dp),
+            )
         }
     }
 }
 
-internal enum class MiniGestureKind { BACK, HOME, RECENTS }
+/** Concise 3-column inline legend beneath the gesture diagram (no pill soup). */
+@Composable
+internal fun GestureKeyRow(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GestureKeyCell(
+            label = stringResource(R.string.gesture_back_name),
+            detail = stringResource(R.string.onboarding_key_back),
+            modifier = Modifier.weight(1f),
+        )
+        GestureKeyCell(
+            label = stringResource(R.string.value_home_label),
+            detail = stringResource(R.string.onboarding_key_home),
+            modifier = Modifier.weight(1f),
+        )
+        GestureKeyCell(
+            label = stringResource(R.string.value_recents_label),
+            detail = stringResource(R.string.onboarding_key_recents),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun GestureKeyCell(label: String, detail: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun DrawScope.drawArrow(
+    start: Offset,
+    end: Offset,
+    color: Color,
+    strokeWidth: Float,
+) {
+    val dx = end.x - start.x
+    val dy = end.y - start.y
+    val len = hypot(dx, dy)
+    if (len < 4f) return
+    val ux = dx / len
+    val uy = dy / len
+    val head = (6.dp.toPx()).coerceAtMost(len * 0.45f)
+
+    drawLine(
+        color = color,
+        start = start,
+        end = end,
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round,
+    )
+    val left = Offset(end.x - ux * head - uy * head * 0.72f, end.y - uy * head + ux * head * 0.72f)
+    val right = Offset(end.x - ux * head + uy * head * 0.72f, end.y - uy * head - ux * head * 0.72f)
+    drawPath(
+        path = Path().apply {
+            moveTo(left.x, left.y)
+            lineTo(end.x, end.y)
+            lineTo(right.x, right.y)
+        },
+        color = color,
+        style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round),
+    )
+}
+
+private fun animationsEnabled(resolver: ContentResolver): Boolean = runCatching {
+    Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+}.getOrDefault(true)
+
+private const val HOLD_FOR_RECENTS_MS = 320L
