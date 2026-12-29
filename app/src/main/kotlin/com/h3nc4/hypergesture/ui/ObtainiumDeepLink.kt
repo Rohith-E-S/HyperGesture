@@ -65,6 +65,7 @@ internal object ObtainiumDeepLink {
 internal enum class ObtainiumLaunchResult {
     OPENED,
     FALLBACK_COPIED,
+    OPEN_FAILED_COPIED,
 }
 
 internal fun copyRepoUrl(context: Context, repoUrl: String) {
@@ -90,6 +91,6 @@ internal fun openInObtainium(
         ObtainiumLaunchResult.FALLBACK_COPIED
     } catch (_: SecurityException) {
         onFallbackCopy()
-        ObtainiumLaunchResult.FALLBACK_COPIED
+        ObtainiumLaunchResult.OPEN_FAILED_COPIED
     }
 }

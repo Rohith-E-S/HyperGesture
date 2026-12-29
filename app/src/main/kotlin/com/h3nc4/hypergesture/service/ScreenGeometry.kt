@@ -71,6 +71,8 @@ internal data class StripDimensions(
     val gravity: Int,
 )
 
+private fun scaledPercent(valuePx: Int, percent: Int): Int = ((valuePx.toLong() * percent.toLong()) / 100L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+
 internal fun calculateStripDimensions(
     edge: ScreenEdge,
     edgeWidthDp: Float,
@@ -81,16 +83,16 @@ internal fun calculateStripDimensions(
     return when (edge) {
         ScreenEdge.LEFT -> StripDimensions(
             widthPx = thicknessPx + geometry.navLeftPx,
-            heightPx = (geometry.heightPx * layout.sideLengthPercent / 100).coerceAtLeast(1),
+            heightPx = scaledPercent(geometry.heightPx, layout.sideLengthPercent),
             gravity = Gravity.START or Gravity.CENTER_VERTICAL,
         )
         ScreenEdge.RIGHT -> StripDimensions(
             widthPx = thicknessPx + geometry.navRightPx,
-            heightPx = (geometry.heightPx * layout.sideLengthPercent / 100).coerceAtLeast(1),
+            heightPx = scaledPercent(geometry.heightPx, layout.sideLengthPercent),
             gravity = Gravity.END or Gravity.CENTER_VERTICAL,
         )
         ScreenEdge.BOTTOM -> StripDimensions(
-            widthPx = (geometry.widthPx * layout.bottomLengthPercent / 100).coerceAtLeast(1),
+            widthPx = scaledPercent(geometry.widthPx, layout.bottomLengthPercent),
             heightPx = thicknessPx + geometry.navBottomPx,
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         )

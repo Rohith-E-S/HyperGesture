@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -398,8 +399,10 @@ internal fun EdgeZonePreviewOverlay(
 ) {
     // Hold the last non-null state while fading out so releasing a slider dissolves smoothly.
     var lastState by remember { mutableStateOf(state) }
-    if (state != null) {
-        lastState = state
+    SideEffect {
+        if (state != null) {
+            lastState = state
+        }
     }
 
     val alpha by animateFloatAsState(
@@ -411,7 +414,7 @@ internal fun EdgeZonePreviewOverlay(
         label = "edge_preview_alpha",
     )
 
-    val activeState = lastState ?: return
+    val activeState = state ?: lastState ?: return
     if (alpha <= 0.01f) return
 
     val primary = MaterialTheme.colorScheme.primary

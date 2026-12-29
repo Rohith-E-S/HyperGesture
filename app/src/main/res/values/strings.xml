@@ -353,6 +353,7 @@
     <string name="update_obtainium_get">Get Obtainium</string>
     <string name="snackbar_repo_url_copied">Repository URL copied</string>
     <string name="snackbar_obtainium_not_installed">Obtainium isn\'t installed. Repository URL copied.</string>
+    <string name="snackbar_obtainium_open_failed">Couldn\'t open Obtainium. Repository URL copied.</string>
     <string name="url_repository" translatable="false">https://github.com/Rohith-E-S/HyperGesture</string>
     <string name="url_obtainium" translatable="false">https://github.com/ImranR98/Obtainium/releases/latest</string>
 

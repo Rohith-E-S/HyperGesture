@@ -56,6 +56,7 @@ internal fun UpdatesScreen(updates: UpdateViewModel, snackbar: SnackbarHostState
     val obtainiumUrl = stringResource(R.string.url_obtainium)
     val copiedMessage = stringResource(R.string.snackbar_repo_url_copied)
     val obtainiumMissingMessage = stringResource(R.string.snackbar_obtainium_not_installed)
+    val obtainiumOpenFailedMessage = stringResource(R.string.snackbar_obtainium_open_failed)
 
     Column(
         modifier = Modifier.testTag(TestTags.SCREEN_UPDATES),
@@ -96,8 +97,13 @@ internal fun UpdatesScreen(updates: UpdateViewModel, snackbar: SnackbarHostState
                 actions = {
                     Button(
                         onClick = {
-                            if (openInObtainium(context, repoUrl) == ObtainiumLaunchResult.FALLBACK_COPIED) {
-                                scope.launch { snackbar.showSnackbar(obtainiumMissingMessage) }
+                            val message = when (openInObtainium(context, repoUrl)) {
+                                ObtainiumLaunchResult.OPENED -> null
+                                ObtainiumLaunchResult.FALLBACK_COPIED -> obtainiumMissingMessage
+                                ObtainiumLaunchResult.OPEN_FAILED_COPIED -> obtainiumOpenFailedMessage
+                            }
+                            if (message != null) {
+                                scope.launch { snackbar.showSnackbar(message) }
                             }
                         },
                         shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),

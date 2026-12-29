@@ -353,6 +353,7 @@
     <string name="update_obtainium_get">Obtener Obtainium</string>
     <string name="snackbar_repo_url_copied">URL del repositorio copiada</string>
     <string name="snackbar_obtainium_not_installed">Obtainium no está instalado. URL del repositorio copiada.</string>
+    <string name="snackbar_obtainium_open_failed">No se pudo abrir Obtainium. URL del repositorio copiada.</string>
 
     <!-- Troubleshooting. -->
     <string name="section_troubleshooting">Solución de problemas</string>
