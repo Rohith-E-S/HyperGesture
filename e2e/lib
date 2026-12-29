@@ -180,7 +180,7 @@ resumed_activity() {
 # app_has_focus - true when the window manager reports the test app as focused.
 app_has_focus() {
   "${ADB_BIN}" shell dumpsys window 2>/dev/null | tr -d '\r' |
-    grep -qE "mCurrentFocus.*${PKG}"
+    grep -E "mCurrentFocus.*${PKG}" >/dev/null
 }
 
 # monkey returns when the intent is sent, not when the app has drawn, and a stream

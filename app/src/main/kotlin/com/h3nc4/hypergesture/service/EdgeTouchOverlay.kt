@@ -179,7 +179,11 @@ internal class EdgeTouchOverlay(
             windowManager.addView(view, params)
             strips[edge] = view
             installState.recordInstalled(edge)
-            Log.i(TAG, "strip $edge installed ${params.width}x${params.height} geometry=$geometry")
+            Log.i(
+                TAG,
+                "strip $edge installed ${params.width}x${params.height} " +
+                    "geometry=$geometry landscapeConfirm=${configuration.landscapeConfirmEnabled}",
+            )
             // Keep the platform's own back gesture off these pixels.
             view.post {
                 if (view.width > 0 && view.height > 0) {
