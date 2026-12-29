@@ -17,9 +17,6 @@
 
 package com.h3nc4.hypergesture.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -28,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
@@ -57,6 +55,7 @@ internal fun UpdatesScreen(updates: UpdateViewModel, snackbar: SnackbarHostState
     val repoUrl = stringResource(R.string.url_repository)
     val obtainiumUrl = stringResource(R.string.url_obtainium)
     val copiedMessage = stringResource(R.string.snackbar_repo_url_copied)
+    val obtainiumMissingMessage = stringResource(R.string.snackbar_obtainium_not_installed)
 
     Column(
         modifier = Modifier.testTag(TestTags.SCREEN_UPDATES),
@@ -95,10 +94,19 @@ internal fun UpdatesScreen(updates: UpdateViewModel, snackbar: SnackbarHostState
                 title = stringResource(R.string.update_obtainium_title),
                 supporting = stringResource(R.string.update_obtainium_body),
                 actions = {
+                    Button(
+                        onClick = {
+                            if (openInObtainium(context, repoUrl) == ObtainiumLaunchResult.FALLBACK_COPIED) {
+                                scope.launch { snackbar.showSnackbar(obtainiumMissingMessage) }
+                            }
+                        },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.update_obtainium_add))
+                    }
                     OutlinedButton(
                         onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            clipboard?.setPrimaryClip(ClipData.newPlainText("HyperGesture Repository", repoUrl))
+                            copyRepoUrl(context, repoUrl)
                             scope.launch { snackbar.showSnackbar(copiedMessage) }
                         },
                         shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
