@@ -17,107 +17,76 @@
 
 package com.h3nc4.hypergesture.ui
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.navigation.RecoveryStatus
-import com.h3nc4.hypergesture.navigation.RecoveryTrigger
+import com.h3nc4.hypergesture.ui.theme.success
+import com.h3nc4.hypergesture.ui.theme.warning
 
 @Composable
 internal fun NavigationRecoveryCard(model: AppModel, modifier: Modifier = Modifier) {
     val state = model.recoveryState
-    val statusText = stringResource(
-        when (state.status) {
-            RecoveryStatus.DISABLED -> R.string.recovery_status_disabled
-            RecoveryStatus.SHIZUKU_UNAVAILABLE -> R.string.recovery_status_unavailable
-            RecoveryStatus.PERMISSION_DENIED -> R.string.recovery_status_permission
-            RecoveryStatus.VERIFIED -> R.string.recovery_status_verified
-            RecoveryStatus.COMMAND_FAILED -> R.string.recovery_status_command_failed
-            RecoveryStatus.NOT_VERIFIED -> R.string.recovery_status_not_verified
-            RecoveryStatus.SETUP_INCOMPLETE -> R.string.recovery_status_setup_incomplete
-            RecoveryStatus.GESTURES_OFF -> R.string.recovery_status_gestures_off
-        },
-    )
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.recovery_title), fontWeight = FontWeight.SemiBold)
-                    Text(
-                        statusText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (state.enabled) {
-                        state.lastAttemptAt?.let { at ->
-                            Text(
-                                stringResource(
-                                    R.string.recovery_last_check,
-                                    // Relative time only refreshes on recomposition, and the
-                                    // model already refreshes whenever the app resumes.
-                                    DateUtils.getRelativeTimeSpanString(
-                                        at,
-                                        System.currentTimeMillis(),
-                                        DateUtils.MINUTE_IN_MILLIS,
-                                    ).toString(),
-                                    triggerLabel(state.lastTrigger),
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-                Switch(
-                    checked = state.enabled,
-                    onCheckedChange = { model.setRecoveryEnabled(it) },
+    val statusText = when (state.status) {
+        RecoveryStatus.VERIFIED -> R.string.onboarding_recovery_hint_active
+        RecoveryStatus.SHIZUKU_UNAVAILABLE -> R.string.onboarding_recovery_hint_unavailable
+        RecoveryStatus.SETUP_INCOMPLETE -> R.string.onboarding_recovery_hint_setup
+        RecoveryStatus.PERMISSION_DENIED -> R.string.recovery_status_permission
+        RecoveryStatus.COMMAND_FAILED -> R.string.recovery_status_command_failed
+        RecoveryStatus.NOT_VERIFIED -> R.string.recovery_status_not_verified
+        RecoveryStatus.GESTURES_OFF -> R.string.recovery_status_gestures_off
+        RecoveryStatus.DISABLED -> null
+    }
+    val dotColor = when (state.status) {
+        RecoveryStatus.VERIFIED -> success
+        RecoveryStatus.GESTURES_OFF -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> warning
+    }
+
+    GroupedPanel(modifier = modifier) {
+        ToggleRow(
+            label = stringResource(R.string.onboarding_recovery_title),
+            supporting = stringResource(R.string.onboarding_recovery_body),
+            checked = state.enabled,
+            onChange = { model.setRecoveryEnabled(it) },
+        )
+        if (state.enabled && statusText != null) {
+            RowDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatusDot(color = dotColor)
+                Text(
+                    text = stringResource(statusText),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                stringResource(R.string.recovery_explanation),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (state.enabled && state.status == RecoveryStatus.PERMISSION_DENIED) {
-                TextButton(onClick = { model.requestShizukuPermission() }) {
-                    Text(stringResource(R.string.recovery_request_permission))
+            if (state.status == RecoveryStatus.PERMISSION_DENIED) {
+                OutlinedButton(
+                    onClick = { model.requestShizukuPermission() },
+                    shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                ) {
+                    Text(stringResource(R.string.onboarding_enable_grant_shizuku))
                 }
             }
         }
     }
-}
-
-@Composable
-private fun triggerLabel(trigger: RecoveryTrigger?): String = when (trigger) {
-    RecoveryTrigger.MANUAL -> stringResource(R.string.recovery_trigger_manual)
-    RecoveryTrigger.RESUME -> stringResource(R.string.recovery_trigger_app_open)
-    RecoveryTrigger.SERVICE_CONNECTED -> stringResource(R.string.recovery_trigger_service_connected)
-    RecoveryTrigger.BOOT -> stringResource(R.string.recovery_trigger_boot)
-    RecoveryTrigger.SETTINGS_OBSERVER -> stringResource(R.string.recovery_trigger_settings_change)
-    RecoveryTrigger.PREFERRED_HOME -> stringResource(R.string.recovery_trigger_launcher_change)
-    RecoveryTrigger.PACKAGE_CHANGE -> stringResource(R.string.recovery_trigger_app_change)
-    RecoveryTrigger.PERIODIC -> stringResource(R.string.recovery_trigger_periodic)
-    null -> stringResource(R.string.recovery_trigger_unknown)
 }

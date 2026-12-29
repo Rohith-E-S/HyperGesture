@@ -27,10 +27,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,12 +56,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.h3nc4.hypergesture.R
@@ -176,17 +183,28 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
 
     BackHandler(enabled = stack.size > 1, onBack = back)
 
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
     // Test tags become resource ids, so the e2e suites select rows without matching text.
     Scaffold(
-        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .semantics { testTagsAsResourceId = true },
         topBar = {
-            // The bar takes the screen background, matching the list below it.
+            // Matches the walkthrough ground and shifts subtly once content scrolls beneath.
             TopAppBar(
-                title = { Text(stringResource(screen.title)) },
+                title = {
+                    Text(
+                        text = stringResource(screen.title),
+                        style = MaterialTheme.typography.titleLarge.copy(letterSpacing = (-0.25).sp),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ),
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (screen != Screen.HOME) {
                         IconButton(onClick = back, modifier = Modifier.testTag(TestTags.NAV_BACK)) {
@@ -203,23 +221,42 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
     ) { padding ->
         // Keyed by screen. Each one opens at its top rather than at the previous scroll.
         key(screen) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = 16.dp),
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter,
             ) {
-                when (screen) {
-                    Screen.HOME -> HomeScreen(model, updates, navigate)
-                    Screen.ONBOARDING -> Unit
-                    Screen.SETUP -> SetupScreen(model) { navigate(Screen.ONBOARDING) }
-                    Screen.APP_SWITCHING -> AppSwitchingScreen(model)
-                    Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
-                    Screen.UPDATES -> UpdatesScreen(updates)
-                    Screen.GESTURE_SETTINGS -> GestureSettingsScreen(model)
-                    Screen.TROUBLESHOOTING -> TroubleshootingScreen(model)
-                    Screen.ABOUT -> AboutScreen(model)
+                if (screen == Screen.SETUP) {
+                    // Setup owns its scroll area so its Shizuku / No Shizuku toggle floats pinned at top.
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = CONTENT_MAX_WIDTH)
+                            .fillMaxSize(),
+                    ) {
+                        SetupScreen(model) { navigate(Screen.ONBOARDING) }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = CONTENT_MAX_WIDTH)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        when (screen) {
+                            Screen.HOME -> HomeScreen(model, updates, navigate)
+                            Screen.ONBOARDING, Screen.SETUP -> Unit
+                            Screen.APP_SWITCHING -> AppSwitchingScreen(model)
+                            Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
+                            Screen.UPDATES -> UpdatesScreen(updates)
+                            Screen.GESTURE_SETTINGS -> GestureSettingsScreen(model)
+                            Screen.TROUBLESHOOTING -> TroubleshootingScreen(model)
+                            Screen.ABOUT -> AboutScreen(model)
+                        }
+                    }
                 }
             }
         }

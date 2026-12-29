@@ -32,67 +32,81 @@ import kotlin.math.roundToInt
 internal fun GestureSettingsScreen(model: AppModel) {
     val configuration = model.configuration
     SectionHeader(stringResource(R.string.gestures_title))
-    CheatSheet(configuration)
+    GroupedPanel {
+        CheatSheet(configuration)
+    }
 
     SectionHeader(stringResource(R.string.section_edges))
-    ThresholdSlider(
-        label = stringResource(R.string.label_edge_width),
-        value = configuration.edgeWidthDp,
-        range = 8f..64f,
-        formatter = { stringResource(R.string.value_dp, it) },
-    ) { updated -> model.update { it.copy(edgeWidthDp = updated) } }
-    ToggleRow(
-        label = stringResource(R.string.label_left_edge_back),
-        checked = configuration.leftEdgeBackEnabled,
-    ) { updated -> model.update { it.copy(leftEdgeBackEnabled = updated) } }
-    ToggleRow(
-        label = stringResource(R.string.label_right_edge_back),
-        checked = configuration.rightEdgeBackEnabled,
-    ) { updated -> model.update { it.copy(rightEdgeBackEnabled = updated) } }
-    ToggleRow(
-        label = stringResource(R.string.label_landscape_confirm),
-        checked = configuration.landscapeConfirmEnabled,
-        supporting = stringResource(R.string.label_landscape_confirm_body),
-        tag = TestTags.SWITCH_LANDSCAPE_CONFIRM,
-    ) { updated -> model.update { it.copy(landscapeConfirmEnabled = updated) } }
+    GroupedPanel {
+        ThresholdSlider(
+            label = stringResource(R.string.label_edge_width),
+            value = configuration.edgeWidthDp,
+            range = 8f..64f,
+            formatter = { stringResource(R.string.value_dp, it) },
+        ) { updated -> model.update { it.copy(edgeWidthDp = updated) } }
+        RowDivider()
+        ToggleRow(
+            label = stringResource(R.string.label_left_edge_back),
+            checked = configuration.leftEdgeBackEnabled,
+        ) { updated -> model.update { it.copy(leftEdgeBackEnabled = updated) } }
+        RowDivider()
+        ToggleRow(
+            label = stringResource(R.string.label_right_edge_back),
+            checked = configuration.rightEdgeBackEnabled,
+        ) { updated -> model.update { it.copy(rightEdgeBackEnabled = updated) } }
+        RowDivider()
+        ToggleRow(
+            label = stringResource(R.string.label_landscape_confirm),
+            checked = configuration.landscapeConfirmEnabled,
+            supporting = stringResource(R.string.label_landscape_confirm_body),
+            tag = TestTags.SWITCH_LANDSCAPE_CONFIRM,
+        ) { updated -> model.update { it.copy(landscapeConfirmEnabled = updated) } }
+    }
 
     SectionHeader(stringResource(R.string.section_distance_and_timing))
-    ThresholdSlider(
-        label = stringResource(R.string.label_side_distance),
-        value = configuration.sideMinimumSwipeDistanceDp,
-        range = 8f..80f,
-        formatter = { stringResource(R.string.value_dp, it) },
-    ) { updated -> model.update { it.copy(sideMinimumSwipeDistanceDp = updated) } }
-    ThresholdSlider(
-        label = stringResource(R.string.label_bottom_distance),
-        value = configuration.bottomMinimumSwipeDistanceDp,
-        range = 4f..60f,
-        formatter = { stringResource(R.string.value_dp, it) },
-    ) { updated -> model.update { it.copy(bottomMinimumSwipeDistanceDp = updated) } }
-    ThresholdSlider(
-        label = stringResource(R.string.label_recents_hold),
-        value = configuration.recentsHoldMs.toFloat(),
-        range = 50f..500f,
-        formatter = { stringResource(R.string.value_ms, it) },
-    ) { updated -> model.update { it.copy(recentsHoldMs = updated.toLong()) } }
-    ThresholdSlider(
-        label = stringResource(R.string.label_maximum_duration),
-        value = configuration.maximumArmDurationMs.toFloat(),
-        range = 300f..3000f,
-        formatter = { stringResource(R.string.value_ms, it) },
-    ) { updated -> model.update { it.copy(maximumArmDurationMs = updated.toLong()) } }
+    GroupedPanel {
+        ThresholdSlider(
+            label = stringResource(R.string.label_side_distance),
+            value = configuration.sideMinimumSwipeDistanceDp,
+            range = 8f..80f,
+            formatter = { stringResource(R.string.value_dp, it) },
+        ) { updated -> model.update { it.copy(sideMinimumSwipeDistanceDp = updated) } }
+        RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_bottom_distance),
+            value = configuration.bottomMinimumSwipeDistanceDp,
+            range = 4f..60f,
+            formatter = { stringResource(R.string.value_dp, it) },
+        ) { updated -> model.update { it.copy(bottomMinimumSwipeDistanceDp = updated) } }
+        RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_recents_hold),
+            value = configuration.recentsHoldMs.toFloat(),
+            range = 50f..500f,
+            formatter = { stringResource(R.string.value_ms, it) },
+        ) { updated -> model.update { it.copy(recentsHoldMs = updated.toLong()) } }
+        RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_maximum_duration),
+            value = configuration.maximumArmDurationMs.toFloat(),
+            range = 300f..3000f,
+            formatter = { stringResource(R.string.value_ms, it) },
+        ) { updated -> model.update { it.copy(maximumArmDurationMs = updated.toLong()) } }
+    }
 
     SectionHeader(stringResource(R.string.section_feedback))
-    ToggleRow(
-        label = stringResource(R.string.label_haptics),
-        checked = configuration.hapticFeedbackEnabled,
-    ) { updated -> model.update { it.copy(hapticFeedbackEnabled = updated) } }
+    GroupedPanel {
+        ToggleRow(
+            label = stringResource(R.string.label_haptics),
+            checked = configuration.hapticFeedbackEnabled,
+        ) { updated -> model.update { it.copy(hapticFeedbackEnabled = updated) } }
+    }
 
     val resetMessage = stringResource(R.string.snackbar_reset)
     val undo = stringResource(R.string.action_undo)
     TextButton(
         onClick = { model.resetGestureSettings(resetMessage, undo) },
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+        modifier = Modifier.padding(top = 4.dp),
     ) {
         Text(stringResource(R.string.action_reset_defaults))
     }
@@ -107,7 +121,7 @@ private fun CheatSheet(configuration: GestureConfiguration) {
         configuration.rightEdgeBackEnabled -> R.string.gesture_back_right_how
         else -> null
     }
-    buildList {
+    val entries = buildList {
         back?.let { add(R.string.gesture_back_name to it) }
         add(R.string.gesture_home_recents_name to R.string.gesture_home_recents_how)
         if (configuration.appSwitchEnabled) {
@@ -116,7 +130,11 @@ private fun CheatSheet(configuration: GestureConfiguration) {
         if (configuration.circleToSearchEnabled) {
             add(R.string.gesture_circle_to_search_name to R.string.gesture_circle_to_search_how)
         }
-    }.forEach { (name, how) -> InfoRow(title = stringResource(name), supporting = stringResource(how)) }
+    }
+    entries.forEachIndexed { index, (name, how) ->
+        if (index > 0) RowDivider()
+        InfoRow(title = stringResource(name), supporting = stringResource(how))
+    }
 }
 
 @Composable

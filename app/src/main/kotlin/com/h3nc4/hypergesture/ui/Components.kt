@@ -22,22 +22,34 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -55,15 +68,130 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.ui.theme.onSuccessContainer
 import com.h3nc4.hypergesture.ui.theme.onWarningContainer
 import com.h3nc4.hypergesture.ui.theme.successContainer
+import com.h3nc4.hypergesture.ui.theme.warning
 import com.h3nc4.hypergesture.ui.theme.warningContainer
 import kotlin.math.roundToInt
 
+internal val CONTENT_MAX_WIDTH = 600.dp
+internal val PANEL_CORNER_RADIUS = 18.dp
+internal val BUTTON_CORNER_RADIUS = 12.dp
+internal const val STACKED_FONT_SCALE = 1.4f
+
 internal fun Modifier.tagged(tag: String?): Modifier = if (tag != null) testTag(tag) else this
+
+/** Flat tonal surface container shared across the walkthrough and every app screen. */
+@Composable
+internal fun GroupedPanel(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(PANEL_CORNER_RADIUS),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** Hairline separator inset to align cleanly with row text inside a [GroupedPanel]. */
+@Composable
+internal fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+internal fun StatusDot(color: Color, size: Dp = 8.dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+/** Quiet left-accent notice strip used for cautions without flooding the screen in amber. */
+@Composable
+internal fun NoticeStrip(
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    accentColor: Color = warning,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(accentColor),
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (actionLabel != null && onAction != null) {
+                        TextButton(
+                            onClick = onAction,
+                            contentPadding = PaddingValues(horizontal = 0.dp),
+                        ) {
+                            Text(
+                                text = actionLabel,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun SectionHeader(text: String, modifier: Modifier = Modifier) {
@@ -72,7 +200,7 @@ internal fun SectionHeader(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,
         fontWeight = FontWeight.SemiBold,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp),
+        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp),
     )
 }
 
@@ -80,9 +208,9 @@ internal fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 internal fun FootNote(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodySmall,
+        style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier = modifier.padding(horizontal = 4.dp),
     )
 }
 
@@ -135,7 +263,13 @@ internal fun ToggleRow(
     // the Switch is visual only (null handler adds no second toggle target). Its testTag
     // stays on the Switch node in the unmerged tree for e2e.
     ListItem(
-        headlineContent = { Text(label) },
+        headlineContent = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         supportingContent = supporting?.let { { SupportingText(it) } },
         trailingContent = {
             Switch(checked = checked, onCheckedChange = null, modifier = Modifier.tagged(tag))
@@ -160,7 +294,13 @@ internal fun SplitSwitchRow(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         ListItem(
-            headlineContent = { Text(title) },
+            headlineContent = {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
             supportingContent = { SupportingText(supporting) },
             colors = transparentItem,
             modifier = Modifier
@@ -168,7 +308,10 @@ internal fun SplitSwitchRow(
                 .testTag(rowTag)
                 .clickable(onClick = onOpen),
         )
-        VerticalDivider(modifier = Modifier.height(32.dp))
+        VerticalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.height(28.dp),
+        )
         Switch(
             checked = checked,
             onCheckedChange = onChange,
@@ -187,10 +330,20 @@ internal fun NavigationRow(
     onClick: () -> Unit,
 ) {
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         supportingContent = supporting?.let { { SupportingText(it) } },
         trailingContent = {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
         colors = transparentItem,
         modifier = Modifier
@@ -200,6 +353,7 @@ internal fun NavigationRow(
 }
 
 /** A row with an optional trailing element and actions laid under its text. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InfoRow(
     title: String,
@@ -212,12 +366,18 @@ internal fun InfoRow(
     val stacked = trailing != null && LocalDensity.current.fontScale >= STACKED_FONT_SCALE
     val under = trailing.takeIf { stacked }
     ListItem(
-        headlineContent = { Text(title) },
+        headlineContent = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         supportingContent = if (supporting == null && actions == null && under == null) {
             null
         } else {
             {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     under?.let { Box(Modifier.padding(vertical = 4.dp)) { it() } }
                     supporting?.let { SupportingText(it, Modifier.tagged(supportingTag)) }
                     actions?.let {
@@ -225,7 +385,7 @@ internal fun InfoRow(
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             itemVerticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         ) { it() }
                     }
                 }
@@ -236,13 +396,17 @@ internal fun InfoRow(
     )
 }
 
-private const val STACKED_FONT_SCALE = 1.5f
-
-/** Label and value stacked once a large font leaves no room beside each other. */
+/** Label and value stacked cleanly for key/value diagnostics and metadata rows. */
 @Composable
 internal fun ValueRow(label: String, value: String, valueTag: String? = null) {
     ListItem(
-        headlineContent = { Text(label) },
+        headlineContent = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         supportingContent = {
             Text(
                 text = value,
@@ -269,20 +433,24 @@ internal fun ThresholdSlider(
     var local by rememberSaveable { mutableFloatStateOf(value) }
     LaunchedEffect(value) { if (!dragging) local = value }
 
-    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 12.dp),
             )
             Text(
                 text = formatter(local.roundToInt()),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
         Slider(

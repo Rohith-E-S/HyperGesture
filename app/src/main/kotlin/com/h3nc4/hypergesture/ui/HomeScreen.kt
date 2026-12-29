@@ -22,12 +22,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,14 +48,18 @@ internal fun HomeScreen(model: AppModel, updates: UpdateViewModel, onOpen: (Scre
     val updateState by updates.state.collectAsState()
     // The master switch, first on the screen: it decides whether the rows below describe
     // gestures that are actually there.
-    ToggleRow(
-        label = stringResource(R.string.gestures_master_label),
-        checked = model.configuration.enabled,
-        supporting = stringResource(R.string.gestures_master_summary),
-        tag = TestTags.SWITCH_GESTURES_MASTER,
-        onChange = model::setGesturesEnabled,
-    )
+    GroupedPanel {
+        ToggleRow(
+            label = stringResource(R.string.gestures_master_label),
+            checked = model.configuration.enabled,
+            supporting = stringResource(R.string.gestures_master_summary),
+            tag = TestTags.SWITCH_GESTURES_MASTER,
+            onChange = model::setGesturesEnabled,
+        )
+    }
+
     StatusBlock(model)
+
     SetupGroup(
         model = model,
         onOpenSetup = { onOpen(Screen.SETUP) },
@@ -63,52 +67,60 @@ internal fun HomeScreen(model: AppModel, updates: UpdateViewModel, onOpen: (Scre
     )
 
     SectionHeader(stringResource(R.string.section_features))
-    SplitSwitchRow(
-        title = stringResource(R.string.section_app_switch),
-        supporting = appSwitchingSummary(model),
-        checked = model.configuration.appSwitchEnabled,
-        rowTag = TestTags.ROW_APP_SWITCHING,
-        switchTag = TestTags.SWITCH_APP_SWITCH,
-        onOpen = { onOpen(Screen.APP_SWITCHING) },
-    ) { on -> model.update { it.copy(appSwitchEnabled = on) } }
-    SplitSwitchRow(
-        title = stringResource(R.string.section_circle_to_search),
-        supporting = circleToSearchSummary(model),
-        checked = model.configuration.circleToSearchEnabled,
-        rowTag = TestTags.ROW_CIRCLE_TO_SEARCH,
-        switchTag = TestTags.SWITCH_CIRCLE_TO_SEARCH,
-        onOpen = { onOpen(Screen.CIRCLE_TO_SEARCH) },
-    ) { on -> model.update { it.copy(circleToSearchEnabled = on) } }
-    SplitSwitchRow(
-        title = stringResource(R.string.section_updates),
-        supporting = updatesSummary(updateState),
-        checked = updateState.enabled,
-        rowTag = TestTags.ROW_UPDATES,
-        switchTag = TestTags.SWITCH_UPDATE_CHECK,
-        onOpen = { onOpen(Screen.UPDATES) },
-        onChange = updates::setEnabled,
-    )
+    GroupedPanel {
+        SplitSwitchRow(
+            title = stringResource(R.string.section_app_switch),
+            supporting = appSwitchingSummary(model),
+            checked = model.configuration.appSwitchEnabled,
+            rowTag = TestTags.ROW_APP_SWITCHING,
+            switchTag = TestTags.SWITCH_APP_SWITCH,
+            onOpen = { onOpen(Screen.APP_SWITCHING) },
+        ) { on -> model.update { it.copy(appSwitchEnabled = on) } }
+        RowDivider()
+        SplitSwitchRow(
+            title = stringResource(R.string.section_circle_to_search),
+            supporting = circleToSearchSummary(model),
+            checked = model.configuration.circleToSearchEnabled,
+            rowTag = TestTags.ROW_CIRCLE_TO_SEARCH,
+            switchTag = TestTags.SWITCH_CIRCLE_TO_SEARCH,
+            onOpen = { onOpen(Screen.CIRCLE_TO_SEARCH) },
+        ) { on -> model.update { it.copy(circleToSearchEnabled = on) } }
+        RowDivider()
+        SplitSwitchRow(
+            title = stringResource(R.string.section_updates),
+            supporting = updatesSummary(updateState),
+            checked = updateState.enabled,
+            rowTag = TestTags.ROW_UPDATES,
+            switchTag = TestTags.SWITCH_UPDATE_CHECK,
+            onOpen = { onOpen(Screen.UPDATES) },
+            onChange = updates::setEnabled,
+        )
+    }
 
     SectionHeader(stringResource(R.string.section_more))
-    NavigationRow(
-        title = stringResource(R.string.section_gestures),
-        supporting = gestureSettingsSummary(model.configuration),
-        tag = TestTags.ROW_GESTURE_SETTINGS,
-    ) { onOpen(Screen.GESTURE_SETTINGS) }
-    NavigationRow(
-        title = stringResource(R.string.section_troubleshooting),
-        tag = TestTags.ROW_TROUBLESHOOTING,
-    ) { onOpen(Screen.TROUBLESHOOTING) }
-    NavigationRow(
-        title = stringResource(R.string.section_about),
-        supporting = model.diagnostics.appVersionName?.let {
-            stringResource(R.string.about_version_summary, it)
-        },
-        tag = TestTags.ROW_ABOUT,
-    ) { onOpen(Screen.ABOUT) }
+    GroupedPanel {
+        NavigationRow(
+            title = stringResource(R.string.section_gestures),
+            supporting = gestureSettingsSummary(model.configuration),
+            tag = TestTags.ROW_GESTURE_SETTINGS,
+        ) { onOpen(Screen.GESTURE_SETTINGS) }
+        RowDivider()
+        NavigationRow(
+            title = stringResource(R.string.section_troubleshooting),
+            tag = TestTags.ROW_TROUBLESHOOTING,
+        ) { onOpen(Screen.TROUBLESHOOTING) }
+        RowDivider()
+        NavigationRow(
+            title = stringResource(R.string.section_about),
+            supporting = model.diagnostics.appVersionName?.let {
+                stringResource(R.string.about_version_summary, it)
+            },
+            tag = TestTags.ROW_ABOUT,
+        ) { onOpen(Screen.ABOUT) }
+    }
 }
 
-/** Shows a calm progress card while steps remain (avoiding duplicate buttons with StatusBlock). */
+/** Shows a calm progress panel while steps remain (avoiding duplicate buttons with StatusBlock). */
 @Composable
 private fun SetupGroup(
     model: AppModel,
@@ -118,16 +130,18 @@ private fun SetupGroup(
     val checklist = model.checklist
     if (checklist.essentialsDone) {
         val left = checklist.recommendedLeft
-        NavigationRow(
-            title = stringResource(R.string.section_setup),
-            supporting = if (left == 0) {
-                stringResource(R.string.chip_done)
-            } else {
-                pluralStringResource(R.plurals.setup_recommended_left, left, left)
-            },
-            tag = TestTags.ROW_SETUP,
-            onClick = onOpenSetup,
-        )
+        GroupedPanel {
+            NavigationRow(
+                title = stringResource(R.string.section_setup),
+                supporting = if (left == 0) {
+                    stringResource(R.string.chip_done)
+                } else {
+                    pluralStringResource(R.plurals.setup_recommended_left, left, left)
+                },
+                tag = TestTags.ROW_SETUP,
+                onClick = onOpenSetup,
+            )
+        }
         return
     }
     val total = checklist.required.size.coerceAtLeast(1)
@@ -135,13 +149,9 @@ private fun SetupGroup(
     val remaining = (total - done).coerceAtLeast(0)
     val progress = done.toFloat() / total.toFloat()
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(16.dp),
+    GroupedPanel(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(PANEL_CORNER_RADIUS))
             .testTag(TestTags.ROW_SETUP)
             .clickable(onClick = onOpenSetup),
     ) {
@@ -158,6 +168,7 @@ private fun SetupGroup(
                     text = stringResource(R.string.setup_finish_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.setup_progress_ratio, done, total),
@@ -168,16 +179,21 @@ private fun SetupGroup(
             }
             LinearProgressIndicator(
                 progress = { progress },
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(3.dp)
                     .clip(RoundedCornerShape(50)),
             )
             Text(
                 text = pluralStringResource(R.plurals.setup_steps_left, remaining, remaining),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = onOpenGuide) {
+            OutlinedButton(
+                onClick = onOpenGuide,
+                shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+            ) {
                 Text(stringResource(R.string.setup_continue))
             }
         }

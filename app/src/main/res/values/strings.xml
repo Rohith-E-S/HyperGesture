@@ -66,12 +66,14 @@
         <item quantity="one">%1$d optional step left</item>
         <item quantity="other">%1$d optional steps left</item>
     </plurals>
+    <string name="setup_tab_shizuku">Shizuku</string>
+    <string name="setup_tab_manual">No Shizuku</string>
+    <string name="setup_shizuku_intro_hyperos">Recommended. Enables permissions automatically and keeps the 3-button bar hidden.</string>
+    <string name="setup_shizuku_intro_generic">Recommended. Enables permissions automatically in one tap.</string>
+    <string name="setup_switch_to_shizuku">Switch to Shizuku</string>
     <string name="setup_group_required">Required</string>
     <string name="setup_group_recommended">Optional extras</string>
-    <string name="setup_footer_hyperos">HyperOS stops background apps it does not know. These steps keep HyperGesture running.</string>
-    <string name="setup_footer">These steps keep HyperGesture running.</string>
     <string name="setup_guide_title">Guided setup</string>
-    <string name="setup_open_guide">Start walkthrough</string>
     <string name="setup_open_guide_body">Walk through permissions, battery settings, and extras step by step.</string>
     <string name="setup_continue">Continue setup</string>
     <string name="setup_finish_title">Finish setup</string>
@@ -80,7 +82,6 @@
     <string name="chip_check">Confirm</string>
     <string name="chip_locked">Waiting</string>
     <string name="chip_unavailable">Not available</string>
-    <string name="chip_manual_mode">Manual mode</string>
     <string name="chip_incomplete">Incomplete</string>
     <string name="action_i_did_it">Mark done</string>
     <string name="step_confirmed">Marked done by you</string>
@@ -89,14 +90,13 @@
     <string name="step_waits_on_tile">Add the tile first as your safety switch</string>
     <string name="step_waits_on_manual">Complete the steps above first</string>
     <string name="step_shizuku">Use Shizuku</string>
+    <string name="step_shizuku_not_installed_body">Install Shizuku to enable permissions automatically, hide the 3-button bar, and pause accessibility for banking apps.</string>
     <string name="step_shizuku_body">Enables restricted settings and accessibility automatically.</string>
     <string name="step_shizuku_stopped_body">Start Shizuku to enable permissions automatically, or continue manually.</string>
     <string name="step_shizuku_grant_body">Grant Shizuku permission to enable permissions automatically.</string>
     <string name="step_shizuku_applying">Enabling permissions with Shizuku…</string>
     <string name="step_shizuku_done">Automatic setup complete</string>
-    <string name="step_shizuku_failed">Automatic setup did not finish. Retry or complete the remaining steps below.</string>
-    <string name="step_shizuku_skipped">Manual setup is active. Tap to switch back to Shizuku.</string>
-    <string name="action_skip">Skip</string>
+    <string name="step_shizuku_failed">Automatic setup did not finish. Retry or switch to No Shizuku to finish manually.</string>
     <string name="action_continue_without_shizuku">Set up manually</string>
     <string name="action_retry">Retry</string>
     <string name="action_apply">Enable automatically</string>
@@ -220,18 +220,6 @@
     <string name="recovery_status_not_verified">Repair ran, but gestural mode could not be verified on this build.</string>
     <string name="recovery_status_gestures_off">Paused. Gestures are off, so the navigation buttons are kept.</string>
     <string name="recovery_status_setup_incomplete">Paused. Complete accessibility, Autostart, and Battery setup first.</string>
-    <string name="recovery_last_check">Last check %1$s · %2$s</string>
-    <string name="recovery_trigger_manual">manual</string>
-    <string name="recovery_trigger_app_open">app opened</string>
-    <string name="recovery_trigger_service_connected">service connected</string>
-    <string name="recovery_trigger_boot">after boot</string>
-    <string name="recovery_trigger_settings_change">settings changed</string>
-    <string name="recovery_trigger_launcher_change">launcher changed</string>
-    <string name="recovery_trigger_app_change">app installed or updated</string>
-    <string name="recovery_trigger_periodic">periodic check</string>
-    <string name="recovery_trigger_unknown">unknown</string>
-    <string name="recovery_explanation">Keeps the navigation bar hidden and gestures active across launcher changes and restarts.</string>
-    <string name="recovery_request_permission">Request Shizuku permission</string>
 
     <!-- Control Center tile. -->
     <string name="step_tile">Control Center tile</string>

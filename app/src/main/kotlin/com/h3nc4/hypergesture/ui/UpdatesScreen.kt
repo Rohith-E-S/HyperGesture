@@ -19,6 +19,7 @@ package com.h3nc4.hypergesture.ui
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.h3nc4.hypergesture.R
 import com.h3nc4.hypergesture.update.UpdateViewModel
@@ -35,27 +37,34 @@ import com.h3nc4.hypergesture.update.UpdateViewModel
 internal fun UpdatesScreen(updates: UpdateViewModel) {
     val context = LocalContext.current
     val state by updates.state.collectAsState()
-    Column(modifier = Modifier.testTag(TestTags.SCREEN_UPDATES)) {
-        ToggleRow(
-            label = stringResource(R.string.update_switch),
-            checked = state.enabled,
-            tag = TestTags.SWITCH_UPDATE_CHECK,
-            onChange = updates::setEnabled,
-        )
+    Column(
+        modifier = Modifier.testTag(TestTags.SCREEN_UPDATES),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        GroupedPanel {
+            ToggleRow(
+                label = stringResource(R.string.update_switch),
+                checked = state.enabled,
+                tag = TestTags.SWITCH_UPDATE_CHECK,
+                onChange = updates::setEnabled,
+            )
+        }
         FootNote(stringResource(R.string.update_switch_body))
         if (!state.enabled) return@Column
-        UpdateStatusRow(
-            state = state,
-            onCheckNow = updates::checkNow,
-            onInstall = updates::downloadAndInstall,
-            onAllowInstalls = {
-                context.startFirst(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        "package:${context.packageName}".toUri(),
-                    ),
-                )
-            },
-        )
+        GroupedPanel {
+            UpdateStatusRow(
+                state = state,
+                onCheckNow = updates::checkNow,
+                onInstall = updates::downloadAndInstall,
+                onAllowInstalls = {
+                    context.startFirst(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            "package:${context.packageName}".toUri(),
+                        ),
+                    )
+                },
+            )
+        }
     }
 }

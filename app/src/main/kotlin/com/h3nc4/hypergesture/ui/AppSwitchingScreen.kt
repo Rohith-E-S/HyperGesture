@@ -17,6 +17,7 @@
 
 package com.h3nc4.hypergesture.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,39 +29,52 @@ import com.h3nc4.hypergesture.R
 internal fun AppSwitchingScreen(model: AppModel) {
     val context = LocalContext.current
     val configuration = model.configuration
-    ToggleRow(
-        label = stringResource(R.string.label_app_switch),
-        checked = configuration.appSwitchEnabled,
-        tag = TestTags.SWITCH_APP_SWITCH,
-    ) { updated -> model.update { it.copy(appSwitchEnabled = updated) } }
+    GroupedPanel {
+        ToggleRow(
+            label = stringResource(R.string.label_app_switch),
+            checked = configuration.appSwitchEnabled,
+            tag = TestTags.SWITCH_APP_SWITCH,
+        ) { updated -> model.update { it.copy(appSwitchEnabled = updated) } }
+    }
     FootNote(stringResource(R.string.section_app_switch_body))
+
     SectionHeader(stringResource(R.string.section_needs))
-    InfoRow(
-        title = stringResource(R.string.label_usage_access),
-        supporting = stringResource(
-            if (model.usageAccess) R.string.label_usage_access_granted else R.string.label_usage_access_missing,
-        ),
-        supportingTag = TestTags.USAGE_ACCESS,
-        trailing = if (model.usageAccess) {
-            null
-        } else {
-            {
-                OutlinedButton(onClick = { openUsageAccess(context) }) {
-                    Text(stringResource(R.string.action_grant_usage_access))
+    GroupedPanel {
+        InfoRow(
+            title = stringResource(R.string.label_usage_access),
+            supporting = stringResource(
+                if (model.usageAccess) R.string.label_usage_access_granted else R.string.label_usage_access_missing,
+            ),
+            supportingTag = TestTags.USAGE_ACCESS,
+            trailing = if (model.usageAccess) {
+                { StatusChip(stringResource(R.string.label_usage_access_granted), Tone.GOOD) }
+            } else {
+                {
+                    OutlinedButton(
+                        onClick = { openUsageAccess(context) },
+                        shape = RoundedCornerShape(BUTTON_CORNER_RADIUS),
+                    ) {
+                        Text(stringResource(R.string.action_grant_usage_access))
+                    }
                 }
-            }
-        },
-    )
+            },
+        )
+    }
+
     SectionHeader(stringResource(R.string.section_gestures_it_adds))
-    InfoRow(
-        title = stringResource(R.string.gesture_previous_app_name),
-        supporting = stringResource(R.string.gesture_previous_app_how),
-    )
-    InfoRow(
-        title = stringResource(R.string.gesture_next_app_name),
-        supporting = stringResource(R.string.gesture_next_app_how),
-    )
-    LastProblem(model.diagnostics.lastAppSwitchFailure)
+    GroupedPanel {
+        InfoRow(
+            title = stringResource(R.string.gesture_previous_app_name),
+            supporting = stringResource(R.string.gesture_previous_app_how),
+        )
+        RowDivider()
+        InfoRow(
+            title = stringResource(R.string.gesture_next_app_name),
+            supporting = stringResource(R.string.gesture_next_app_how),
+        )
+        RowDivider()
+        LastProblem(model.diagnostics.lastAppSwitchFailure)
+    }
 }
 
 /** The supporting text of a feature row on home, naming what it still needs. */
