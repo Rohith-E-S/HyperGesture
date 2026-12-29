@@ -142,4 +142,5 @@ fi
 # Discovered here, while the bind-time log line still exists, and cached for the suites.
 rm -f "${LOG_DIR}/geometry"
 geometry
+"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep 'landscapeConfirm' | tail -4 >&2 || true
 echo "device ready for the suites" >&2
