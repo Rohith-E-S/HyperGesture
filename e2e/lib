@@ -171,7 +171,7 @@ wait_for_stream_release() {
 
 resumed_activity() {
   "${ADB_BIN}" shell dumpsys activity activities 2>/dev/null |
-    tr -d '\r' | grep -oE 'topResumedActivity.*' | head -1 || true
+    tr -d '\r' 2>/dev/null | grep -oE 'topResumedActivity.*' | head -1 || true
 }
 
 ################################################################################
@@ -308,7 +308,7 @@ dump_nodes() {
   dump_try=1
   while [ "${dump_try}" -le 3 ]; do
     "${ADB_BIN}" shell rm -f /sdcard/hg-ui.xml >/dev/null 2>&1 || true
-    if "${ADB_BIN}" shell uiautomator dump /sdcard/hg-ui.xml 2>/dev/null | grep -q 'dumped to'; then
+    if "${ADB_BIN}" shell uiautomator dump /sdcard/hg-ui.xml 2>/dev/null | grep 'dumped to' >/dev/null; then
       break
     fi
     sleep 1
@@ -321,7 +321,7 @@ dump_nodes() {
 # tap_node <node line> - taps the centre of its bounds.
 tap_node() {
   b="$(printf '%s\n' "$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
-  [ -n "${b}" ] || return 0
+  [ -n "${b}" ] || return 1
   # shellcheck disable=SC2086 # the four bounds are meant to split
   set -- ${b}
   "${ADB_BIN}" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) >/dev/null
@@ -402,6 +402,13 @@ find_id() {
     tries=$((tries + 1))
   done
   [ -n "${found}" ] || return 1
+  centre="$(printf '%s\n' "${found}" |
+    sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p' |
+    awk '{print int(($1 + $2) / 2)}')"
+  if [ -z "${centre}" ] || [ "${centre}" -ge "${clear_y}" ]; then
+    echo "Found '$1' but its centre (${centre:-unknown}) stayed below clear_y=${clear_y}" >&2
+    return 1
+  fi
   printf '%s\n' "${found}"
 }
 
@@ -474,6 +481,8 @@ to_home() {
     sleep 1
     back_try=$((back_try + 1))
   done
+  echo "Timed out returning home (nav_back still visible)" >&2
+  return 1
 }
 
 open_home() {
@@ -491,8 +500,13 @@ open_screen() {
   open_try=1
   while [ "${open_try}" -le 3 ]; do
     open_home
-    # shellcheck disable=SC2310 # a missing row is reported by the caller's own assertion
-    tap_id "$1" || echo "   no '$1' row on home" >&2
+    # shellcheck disable=SC2310 # a missing row retries when $2 is set, or fails below
+    if ! tap_id "$1"; then
+      echo "   no '$1' row on home" >&2
+      [ -n "${2:-}" ] || return 1
+      open_try=$((open_try + 1))
+      continue
+    fi
     sleep 1
     # shellcheck disable=SC2310 # a missing node is the retry signal, not an error
     if [ -z "${2:-}" ] || find_id "$2" >/dev/null; then
@@ -502,6 +516,8 @@ open_screen() {
     ui_nodes | grep -o 'resource-id="[^"]\{1,\}"\|text="[^"]\{1,\}"' | sed 's/^/      /' >&2
     open_try=$((open_try + 1))
   done
+  echo "Failed to open '$1' (target: '${2:-none}')" >&2
+  return 1
 }
 
 # bottom_strip_frame - the left, top, right and bottom of the bottom strip's window as the window
@@ -524,8 +540,8 @@ bottom_strip_frame() {
 
 # display_rotation - 0 to 3, as the window manager has it now.
 display_rotation() {
-  "${ADB_BIN}" shell dumpsys window displays 2>/dev/null | tr -d '\r' |
-    sed -n 's/.*mCurrentRotation=ROTATION_\([0-9]*\).*/\1/p' | head -1 |
+  "${ADB_BIN}" shell dumpsys window displays 2>/dev/null | tr -d '\r' 2>/dev/null |
+    sed -n 's/.*mCurrentRotation=ROTATION_\([0-9]*\).*/\1/p' 2>/dev/null | head -1 |
     awk '{print $1 / 90}'
 }
 

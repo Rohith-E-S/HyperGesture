@@ -51,8 +51,8 @@ assert_shows() {
 }
 
 service_enabled() {
-  "${ADB_BIN}" shell dumpsys accessibility 2>/dev/null | tr -d '\r' |
-    grep -q "Enabled services:.*${PKG}"
+  "${ADB_BIN}" shell dumpsys accessibility 2>/dev/null | tr -d '\r' 2>/dev/null |
+    grep "Bound services:.*HyperGesture" >/dev/null
 }
 
 echo >&2

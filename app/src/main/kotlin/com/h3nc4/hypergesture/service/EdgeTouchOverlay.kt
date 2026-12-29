@@ -146,9 +146,10 @@ internal class EdgeTouchOverlay(
         pillVisible = false
         installState.clear()
         // Detaching kills any in-flight stream, so its UP never arrives to release the
-        // hold; without this reset, freshly installed strips start out inert.
+        // hold or clear confirming; without this reset, freshly installed strips misbehave.
         streamHeld = false
         pinnedBypass = false
+        confirmation.onDetach()
     }
 
     private fun addStrip(

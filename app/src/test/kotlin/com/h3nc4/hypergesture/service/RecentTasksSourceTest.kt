@@ -25,11 +25,22 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class RecentTasksSourceTest {
+
+    private val sources = mutableListOf<RecentTasksSource>()
+
+    @After
+    fun tearDown() {
+        sources.forEach(RecentTasksSource::close)
+        sources.clear()
+    }
+
+    private fun track(source: RecentTasksSource): RecentTasksSource = source.also(sources::add)
 
     private class FakeShell(
         var result: CommandResult = CommandResult(exitCode = 0, output = ""),
@@ -65,10 +76,12 @@ class RecentTasksSourceTest {
 
     @Test
     fun `cached returns null initially before any refresh`() {
-        val source = RecentTasksSource(
-            shell = FakeShell(),
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = FakeShell(),
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         assertNull(source.cached(5_000L))
     }
@@ -76,11 +89,13 @@ class RecentTasksSourceTest {
     @Test
     fun `refresh is skipped when isAppSwitchEnabled returns false`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            isAppSwitchEnabled = { false },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                isAppSwitchEnabled = { false },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(0, shell.commands.size)
@@ -90,10 +105,12 @@ class RecentTasksSourceTest {
     @Test
     fun `refresh is skipped when Shizuku availability is BinderDown`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(availability = ShizukuAvailability.BinderDown),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(availability = ShizukuAvailability.BinderDown),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(0, shell.commands.size)
@@ -103,10 +120,12 @@ class RecentTasksSourceTest {
     @Test
     fun `refresh is skipped when Shizuku availability is PermissionDenied`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(availability = ShizukuAvailability.PermissionDenied),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(availability = ShizukuAvailability.PermissionDenied),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(0, shell.commands.size)
@@ -116,10 +135,12 @@ class RecentTasksSourceTest {
     @Test
     fun `refresh ignores failed shell execution with non-zero exit code`() {
         val shell = FakeShell(result = CommandResult(exitCode = 1, output = "error"))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(1, shell.commands.size)
@@ -129,10 +150,12 @@ class RecentTasksSourceTest {
     @Test
     fun `refresh ignores timed out shell execution`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump, timedOut = true))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(1, shell.commands.size)
@@ -143,11 +166,13 @@ class RecentTasksSourceTest {
     fun `refresh successfully parses dumpsys and updates cached tasks`() {
         var now = 1_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            clock = { now },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                clock = { now },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(1, shell.commands.size)
@@ -158,11 +183,13 @@ class RecentTasksSourceTest {
     fun `refresh with non-empty unparseable output keeps previously cached tasks`() {
         var now = 1_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            clock = { now },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                clock = { now },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(listOf("com.app.one", "com.app.two"), source.cached(5_000L))
@@ -179,11 +206,13 @@ class RecentTasksSourceTest {
     fun `cached returns tasks when age is within maxAgeMs`() {
         var now = 1_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            clock = { now },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                clock = { now },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         now = 4_000L // age = 3000ms <= 5000ms
@@ -194,11 +223,13 @@ class RecentTasksSourceTest {
     fun `cached returns null when age exceeds maxAgeMs`() {
         var now = 1_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            clock = { now },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                clock = { now },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         now = 7_000L // age = 6000ms > 5000ms
@@ -209,11 +240,13 @@ class RecentTasksSourceTest {
     fun `cached returns null when clock goes backwards`() {
         var now = 2_000L
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            clock = { now },
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                clock = { now },
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         now = 1_000L // age = -1000ms < 0
@@ -227,10 +260,12 @@ class RecentTasksSourceTest {
             result = CommandResult(exitCode = 0, output = validDump),
             onExec = { gate.await() },
         )
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Default,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Default,
+            ),
         )
 
         try {
@@ -259,10 +294,12 @@ class RecentTasksSourceTest {
     @Test
     fun `subsequent refresh is allowed after previous refresh completes`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(1, shell.commands.size)
@@ -273,10 +310,12 @@ class RecentTasksSourceTest {
     @Test
     fun `close cancels coroutine scope and suppresses subsequent refreshes`() {
         val shell = FakeShell(result = CommandResult(exitCode = 0, output = validDump))
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.close()
         source.refresh()
@@ -288,10 +327,12 @@ class RecentTasksSourceTest {
         val shell = FakeShell(
             onExec = { throw IllegalStateException("shell binder broke") },
         )
-        val source = RecentTasksSource(
-            shell = shell,
-            gateway = FakeGateway(),
-            coroutineContext = Dispatchers.Unconfined,
+        val source = track(
+            RecentTasksSource(
+                shell = shell,
+                gateway = FakeGateway(),
+                coroutineContext = Dispatchers.Unconfined,
+            ),
         )
         source.refresh()
         assertEquals(1, shell.commands.size)
