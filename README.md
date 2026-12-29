@@ -47,11 +47,12 @@ HyperGesture makes third-party launchers feel native on HyperOS without root, pe
 | Swipe inward from the left or right edge | Back |
 | Swipe up from the bottom edge | Home |
 | Swipe up from the bottom edge and hold | Recents |
-| Swipe right or left along the bottom edge | Previous or next app *(optional)* |
-| Touch and hold the center of the bottom edge | Circle to Search *(optional)* |
+| Swipe right or left along the bottom edge | Previous or next app *(on by default; requires usage access)* |
+| Touch and hold the center of the bottom edge | Circle to Search *(on by default)* |
 
 - **Landscape protection:** In landscape, the first bottom swipe displays a confirmation pill and a second swipe within 2 seconds goes Home so games and videos aren't accidentally dismissed.
 - **Customizable:** Edge width, swipe distances, hold delays, landscape confirmation, and vibration feedback are configurable under **Gesture settings**.
+- **Live edge preview:** Dragging the **Edge width**, **Side swipe**, or **Bottom swipe** sliders in **Gesture settings** displays translucent highlights directly along the phone's actual display edges, matching your active sides, rounded corners, and cutouts.
 
 ## Requirements
 
@@ -98,6 +99,10 @@ HyperOS automatically reverts to 3-button navigation after reboots and launcher 
 
 > [!TIP]
 > Allow notification permission for **Gestures-off alert** (Android 13+) so HyperGesture can show a direct **Turn on** shortcut if HyperOS ever stops the accessibility service.
+
+## Languages
+
+HyperGesture is available in English, Simplified Chinese (`zh-rCN`), Spanish (`es`), and Brazilian Portuguese (`pt-rBR`). Translation guidelines live in [docs/development.md](docs/development.md#localization).
 
 ## Privacy & security
 
