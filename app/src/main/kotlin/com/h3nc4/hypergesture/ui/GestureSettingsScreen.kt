@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -29,8 +30,15 @@ import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import kotlin.math.roundToInt
 
 @Composable
-internal fun GestureSettingsScreen(model: AppModel) {
+internal fun GestureSettingsScreen(
+    model: AppModel,
+    onEdgePreviewChange: (EdgePreviewState?) -> Unit = {},
+) {
     val configuration = model.configuration
+    DisposableEffect(Unit) {
+        onDispose { onEdgePreviewChange(null) }
+    }
+
     SectionHeader(stringResource(R.string.gestures_title))
     GroupedPanel {
         CheatSheet(configuration)
@@ -41,9 +49,20 @@ internal fun GestureSettingsScreen(model: AppModel) {
         ThresholdSlider(
             label = stringResource(R.string.label_edge_width),
             value = configuration.edgeWidthDp,
-            range = 8f..64f,
+            range = EDGE_WIDTH_MIN_DP..EDGE_WIDTH_MAX_DP,
             formatter = { stringResource(R.string.value_dp, it) },
-        ) { updated -> model.update { it.copy(edgeWidthDp = updated) } }
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.EDGE_WIDTH,
+                        configuration.copy(edgeWidthDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(edgeWidthDp = updated) }
+        }
         RowDivider()
         ToggleRow(
             label = stringResource(R.string.label_left_edge_back),
@@ -68,16 +87,38 @@ internal fun GestureSettingsScreen(model: AppModel) {
         ThresholdSlider(
             label = stringResource(R.string.label_side_distance),
             value = configuration.sideMinimumSwipeDistanceDp,
-            range = 8f..80f,
+            range = SIDE_SWIPE_MIN_DP..SIDE_SWIPE_MAX_DP,
             formatter = { stringResource(R.string.value_dp, it) },
-        ) { updated -> model.update { it.copy(sideMinimumSwipeDistanceDp = updated) } }
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.SIDE_SWIPE,
+                        configuration.copy(sideMinimumSwipeDistanceDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(sideMinimumSwipeDistanceDp = updated) }
+        }
         RowDivider()
         ThresholdSlider(
             label = stringResource(R.string.label_bottom_distance),
             value = configuration.bottomMinimumSwipeDistanceDp,
-            range = 4f..60f,
+            range = BOTTOM_SWIPE_MIN_DP..BOTTOM_SWIPE_MAX_DP,
             formatter = { stringResource(R.string.value_dp, it) },
-        ) { updated -> model.update { it.copy(bottomMinimumSwipeDistanceDp = updated) } }
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.BOTTOM_SWIPE,
+                        configuration.copy(bottomMinimumSwipeDistanceDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(bottomMinimumSwipeDistanceDp = updated) }
+        }
         RowDivider()
         ThresholdSlider(
             label = stringResource(R.string.label_recents_hold),
