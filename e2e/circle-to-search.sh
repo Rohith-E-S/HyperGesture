@@ -59,6 +59,7 @@ trap restore INT TERM EXIT
 open_home
 # shellcheck disable=SC2310 # missing node falls back to the default enabled state
 previous_cts_node="$(find_id switch_circle_to_search 2>/dev/null || true)"
+"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep -E 'landscapeConfirm|switch_landscape_confirm' | tail -6 >&2 || true
 case "${previous_cts_node}" in
   *'checked="false"'*) previous_cts='false' ;;
   *) ;;
@@ -68,11 +69,13 @@ if ! set_toggle_id switch_circle_to_search false; then
   echo "Failed to turn Circle to Search off before reloading the system delay." >&2
   exit 1
 fi
+"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep -E 'landscapeConfirm|switch_landscape_confirm' | tail -6 >&2 || true
 # shellcheck disable=SC2310 # the failure branch reports and exits, which is the point
 if ! set_toggle_id switch_circle_to_search true; then
   echo "The Circle to Search cases cannot run while the feature is off." >&2
   exit 1
 fi
+"${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | grep -E 'landscapeConfirm|switch_landscape_confirm' | head -30 >&2 || true
 
 # hold_still <x> <seconds per step> - a resting finger that jitters by a pixel, so MOVE events
 # keep arriving past the arm window as they do from a real finger.
