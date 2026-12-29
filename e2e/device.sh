@@ -105,7 +105,7 @@ fi
 
 service_bound() {
   "${ADB_BIN}" shell dumpsys accessibility 2>/dev/null | tr -d '\r' 2>/dev/null |
-    grep "Bound services:.*HyperGesture" >/dev/null
+    grep "Enabled services:.*${PKG}" >/dev/null
 }
 
 # A restricted setting since Android 13, and the service caches a rejection until the

@@ -290,7 +290,7 @@ geometry() {
   if [ -z "${strip_h}" ]; then
     echo "The strips were never installed (no 'strip BOTTOM installed' in 30s)." >&2
     echo "Last HyperGesture log lines:" >&2
-    "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | tail -10 | sed 's/^/    /' >&2
+    "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | tail -30 | sed 's/^/    /' >&2
     exit 1
   fi
   BOTTOM_Y=$((HEIGHT - strip_h + 8))
