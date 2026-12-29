@@ -251,7 +251,7 @@ private fun HyperGestureApp(homeResetNonce: Int, onHomeResetConsumed: () -> Unit
                             Screen.ONBOARDING, Screen.SETUP -> Unit
                             Screen.APP_SWITCHING -> AppSwitchingScreen(model)
                             Screen.CIRCLE_TO_SEARCH -> CircleToSearchScreen(model)
-                            Screen.UPDATES -> UpdatesScreen(updates)
+                            Screen.UPDATES -> UpdatesScreen(updates, model.snackbar)
                             Screen.GESTURE_SETTINGS -> GestureSettingsScreen(model)
                             Screen.TROUBLESHOOTING -> TroubleshootingScreen(model)
                             Screen.ABOUT -> AboutScreen(model)

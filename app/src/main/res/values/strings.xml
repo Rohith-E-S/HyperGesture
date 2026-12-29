@@ -345,6 +345,14 @@
     <string name="update_signature_conflict">Android refused the update, because it is signed with a different key from this copy (%1$s).</string>
     <string name="update_declined">The update was cancelled in the system prompt, and this copy stays as it was.</string>
     <string name="update_installed">Update installed.</string>
+    <string name="update_obtainium_section">Automatic updates</string>
+    <string name="update_obtainium_title">Use Obtainium</string>
+    <string name="update_obtainium_body">For automatic background updates, copy this repository URL and paste it into Obtainium.</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="update_obtainium_get">Get Obtainium</string>
+    <string name="snackbar_repo_url_copied">Repository URL copied</string>
+    <string name="url_repository" translatable="false">https://github.com/Rohith-E-S/HyperGesture</string>
+    <string name="url_obtainium" translatable="false">https://github.com/ImranR98/Obtainium/releases/latest</string>
 
 
     <!-- Troubleshooting. Local only, never transmitted. -->
