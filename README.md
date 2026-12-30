@@ -32,13 +32,13 @@ HyperGesture makes third-party launchers feel native on HyperOS without root, pe
 
 ## Screenshots
 
-| Walkthrough | Home | Updates (Obtainium) |
+| Walkthrough | Home | Gesture settings |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/walkthrough.png" alt="Interactive first-run walkthrough" width="240" /> | <img src="docs/screenshots/home.png" alt="Home screen" width="240" /> | <img src="docs/screenshots/updates.png" alt="Updates screen with Obtainium deep link" width="240" /> |
+| <img src="docs/screenshots/walkthrough.png" alt="Interactive first-run walkthrough" width="240" /> | <img src="docs/screenshots/home.png" alt="Home screen" width="240" /> | <img src="docs/screenshots/gesture-settings.png" alt="Gesture settings with live edge highlight overlay" width="240" /> |
 
-| Setup (Shizuku) | Setup (No Shizuku) |
-| :---: | :---: |
-| <img src="docs/screenshots/setup-shizuku.png" alt="Shizuku setup tab" width="240" /> | <img src="docs/screenshots/setup-manual.png" alt="Manual no-Shizuku setup tab" width="240" /> |
+| Setup (Shizuku) | Setup (No Shizuku) | Updates (Obtainium) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/setup-shizuku.png" alt="Shizuku setup tab" width="240" /> | <img src="docs/screenshots/setup-manual.png" alt="Manual no-Shizuku setup tab" width="240" /> | <img src="docs/screenshots/updates.png" alt="Updates screen with Obtainium deep link" width="240" /> |
 
 ## Gestures
 
@@ -51,8 +51,9 @@ HyperGesture makes third-party launchers feel native on HyperOS without root, pe
 | Touch and hold the center of the bottom edge | Circle to Search *(on by default)* |
 
 - **Landscape protection:** In landscape, the first bottom swipe displays a confirmation pill and a second swipe within 2 seconds goes Home so games and videos aren't accidentally dismissed.
-- **Customizable:** Independent left and right edge widths, swipe distances, hold delays, landscape confirmation, and vibration feedback are configurable under **Gesture settings**.
-- **Live edge preview:** Dragging the **Left edge width**, **Right edge width**, **Side swipe**, or **Bottom swipe** sliders in **Gesture settings** displays translucent highlights directly along the phone's actual display edges, matching your active sides, rounded corners, and cutouts.
+- **Customizable:** Independent left and right edge widths, bottom edge height, swipe distances, hold delays, landscape confirmation, and vibration feedback are configurable under **Gesture settings**.
+- **Keyboard-aware side strips:** On by default to shrink or hide the left/right Back strips above the open soft keyboard *(note: on Xiaomi HyperOS, non-focusable `TYPE_ACCESSIBILITY_OVERLAY` windows do not receive `WindowInsets.Type.ime()`, so side strips currently remain full-height while typing on HyperOS)*.
+- **Live edge preview:** Dragging the **Left edge width**, **Right edge width**, **Bottom edge height**, **Side swipe**, or **Bottom swipe** sliders in **Gesture settings** displays translucent highlights directly along the phone's actual display edges, matching your active sides, rounded corners, and cutouts.
 
 ## Requirements
 
@@ -114,15 +115,6 @@ HyperGesture is built to stay strictly minimal and auditable:
 - **Local diagnostics:** Everything in **Troubleshooting** stays on your device unless you explicitly copy a report.
 - **Transparent Shizuku usage:** Opt-in navigation recovery may adjust the phantom-process monitor setting while enabled so Android does not reap Shizuku's server while the screen is off. Turning the toggle off restores system defaults on a best-effort basis via the same Shizuku shell.
 - **Signed, CI-verified releases:** Releases are built and signed in [Fork Release](.github/workflows/fork-release.yaml), verified with `apksigner`, published alongside `hypergesture.apk.sha256`, and gated on passing [Gesture E2E](.github/workflows/e2e.yaml) emulator suites on `main`.
-
-## Quality & development
-
-Every pull request and push to `main` is verified by:
-
-- **[Fork CI](.github/workflows/fork-ci.yaml):** `spotlessCheck`, Android lint (`warningsAsErrors`), JVM unit tests, and debug build.
-- **[Gesture E2E](.github/workflows/e2e.yaml):** Emulator-driven gesture suites covering navigation, back-revert, app switching, Circle to Search, landscape confirmation, and status refresh.
-
-For architecture, repo layout, build commands, and contributing guidelines, see [docs/development.md](docs/development.md).
 
 ## Contributors
 
