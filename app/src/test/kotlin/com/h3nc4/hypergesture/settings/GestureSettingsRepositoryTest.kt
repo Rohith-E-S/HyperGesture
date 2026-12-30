@@ -61,7 +61,6 @@ class GestureSettingsRepositoryTest {
                 rightEdgeBackEnabled = false,
                 hapticFeedbackEnabled = false,
                 landscapeConfirmEnabled = false,
-                keyboardAwareSideStripsEnabled = false,
                 circleToSearchEnabled = false,
                 circleToSearchFollowsSystemTiming = false,
                 circleToSearchHoldMs = 600L,
@@ -84,7 +83,6 @@ class GestureSettingsRepositoryTest {
         assertFalse(updated.rightEdgeBackEnabled)
         assertFalse(updated.hapticFeedbackEnabled)
         assertFalse(updated.landscapeConfirmEnabled)
-        assertFalse(updated.keyboardAwareSideStripsEnabled)
         assertFalse(updated.circleToSearchEnabled)
         assertFalse(updated.circleToSearchFollowsSystemTiming)
         assertEquals(600L, updated.circleToSearchHoldMs)

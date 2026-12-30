@@ -295,8 +295,6 @@
     <string name="label_right_edge_back">Borde derecho</string>
     <string name="label_landscape_confirm">Confirmar en horizontal</string>
     <string name="label_landscape_confirm_body">Desliza dos veces hacia arriba para salir de una app en horizontal</string>
-    <string name="label_keyboard_aware_sides">Bordes adaptados al teclado</string>
-    <string name="label_keyboard_aware_sides_body">Reduce las zonas laterales de Atrás por encima del teclado abierto</string>
     <string name="section_distance_and_timing">Distancia y tiempo</string>
     <string name="label_side_distance">Deslizamiento lateral</string>
     <string name="label_bottom_distance">Deslizamiento inferior</string>
