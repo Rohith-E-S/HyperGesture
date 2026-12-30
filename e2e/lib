@@ -376,7 +376,13 @@ find_id() {
   # shellcheck disable=SC2310 # a scroll failure aborts the search cleanly
   scroll_app up || return 1
   size="$("${ADB_BIN}" shell wm size | tr -d '\r' | awk -F': *' '{print $2}' | tail -1)"
-  clear_y=$((${size#*x} - 260))
+  h="${size#*x}"
+  if [ -n "${BOTTOM_Y:-}" ] && [ "${BOTTOM_Y}" -gt 48 ]; then
+    # BOTTOM_Y is 8px below the bottom strip's top edge; keep taps safely above the strip.
+    clear_y=$((BOTTOM_Y - 48))
+  else
+    clear_y=$((h - 200))
+  fi
   found=''
   tries=1
   while [ "${tries}" -le 8 ]; do
