@@ -19,6 +19,7 @@ package com.h3nc4.hypergesture.update
 
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,6 +37,11 @@ class InstallResultReceiverTest {
 
     @Before
     fun resetInstallEvents() {
+        InstallEvents.reset()
+    }
+
+    @After
+    fun tearDown() {
         InstallEvents.reset()
     }
 

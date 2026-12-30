@@ -72,6 +72,9 @@ if ! set_toggle_id switch_circle_to_search true; then
   echo "The Circle to Search cases cannot run while the feature is off." >&2
   exit 1
 fi
+# Park on the read-only About screen so replayed bottom-edge touches cannot open
+# Gesture settings or toggle Confirm in landscape underneath the tests.
+open_screen row_about
 
 # hold_still <x> <seconds per step> - a resting finger that jitters by a pixel, so MOVE events
 # keep arriving past the arm window as they do from a real finger.

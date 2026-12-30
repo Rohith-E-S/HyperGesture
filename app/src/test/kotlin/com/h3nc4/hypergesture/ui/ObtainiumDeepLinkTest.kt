@@ -25,12 +25,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.getSystemService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 
 @RunWith(RobolectricTestRunner::class)
 class ObtainiumDeepLinkTest {
@@ -99,6 +101,39 @@ class ObtainiumDeepLinkTest {
         )
 
         assertEquals(ObtainiumLaunchResult.FALLBACK_COPIED, result)
+        assertEquals(repoUrl, clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+    }
+
+    @Test
+    fun openInObtainiumAddsNewTaskFlagForNonActivityContext() {
+        val repoUrl = "https://github.com/Rohith-E-S/HyperGesture"
+
+        val result = openInObtainium(context = context, repoUrl = repoUrl)
+
+        val started = Shadows.shadowOf(context).nextStartedActivity
+        assertEquals(ObtainiumLaunchResult.OPENED, result)
+        assertNotNull(started)
+        assertEquals(Intent.ACTION_VIEW, started.action)
+        assertEquals(
+            "obtainium://add/https%3A%2F%2Fgithub.com%2FRohith-E-S%2FHyperGesture",
+            started.dataString,
+        )
+        assertTrue((started.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
+    }
+
+    @Test
+    fun openInObtainiumReturnsOpenFailedAndCopiesRepoUrlOnSecurityException() {
+        val repoUrl = "https://github.com/Rohith-E-S/HyperGesture"
+        val clipboard = context.getSystemService<ClipboardManager>()
+        clipboard?.setPrimaryClip(ClipData.newPlainText("empty", ""))
+
+        val result = openInObtainium(
+            context = context,
+            repoUrl = repoUrl,
+            launcher = { throw SecurityException("Permission denied") },
+        )
+
+        assertEquals(ObtainiumLaunchResult.OPEN_FAILED_COPIED, result)
         assertEquals(repoUrl, clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
     }
 

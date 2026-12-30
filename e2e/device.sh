@@ -88,7 +88,7 @@ enable_app_switch() {
 }
 
 # Only a debuggable build reads the overrides. A release APK takes the toggle instead.
-if "${ADB_BIN}" shell dumpsys package "${PKG}" 2>/dev/null | grep -q 'pkgFlags=.*DEBUGGABLE'; then
+if "${ADB_BIN}" shell dumpsys package "${PKG}" 2>/dev/null | grep 'pkgFlags=.*DEBUGGABLE' >/dev/null; then
   # This emulator stalls input mid-swipe for longer than the 100ms default, so a continuous
   # swipe reads as a deliberate hold and becomes Recents.
   override hypergesture_recents_hold_ms 400 \
@@ -104,8 +104,8 @@ else
 fi
 
 service_bound() {
-  "${ADB_BIN}" shell dumpsys accessibility 2>/dev/null | tr -d '\r' |
-    grep -q "Enabled services:.*${PKG}"
+  "${ADB_BIN}" shell dumpsys accessibility 2>/dev/null | tr -d '\r' 2>/dev/null |
+    grep "Enabled services:.*${PKG}" >/dev/null
 }
 
 # A restricted setting since Android 13, and the service caches a rejection until the

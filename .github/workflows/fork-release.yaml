@@ -73,10 +73,21 @@ jobs:
           rest="${base#*.}"
           minor="${rest%%.*}"
           patch="${rest#*.}"
-          # Next patch component only. scripts/version.sh validates the result, strips
-          # leading zeros with 10# and stamps versionName, so multi-digit components
-          # (1.10.0, 1.0.10) are preserved rather than re-encoded into single digits.
-          version="$((10#${major})).$((10#${minor})).$((10#${patch} + 1))"
+          # Roll over patch/minor digits at 10 (e.g. 2.2.9 -> 2.3.0, 2.9.9 -> 3.0.0).
+          # Also handles existing >= 10 patch tags (e.g. 2.2.11 -> 2.3.0). scripts/version.sh
+          # validates the final three-part version before stamping versionName.
+          major="$((10#${major}))"
+          minor="$((10#${minor}))"
+          patch="$((10#${patch} + 1))"
+          if [ "${patch}" -ge 10 ]; then
+            patch=0
+            minor="$((minor + 1))"
+          fi
+          if [ "${minor}" -ge 10 ]; then
+            minor=0
+            major="$((major + 1))"
+          fi
+          version="${major}.${minor}.${patch}"
           # A re-run (or a racing dispatch) must fail loudly instead of publishing over
           # a tag that already exists. The ls-remote half covers tags not yet fetched.
           if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null \

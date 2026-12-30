@@ -17,6 +17,8 @@
 
 package com.h3nc4.hypergesture.settings
 
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import com.h3nc4.hypergesture.MemoryDataStore
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import kotlinx.coroutines.flow.first
@@ -46,6 +48,8 @@ class GestureSettingsRepositoryTest {
             current.copy(
                 enabled = false,
                 edgeWidthDp = 30f,
+                leftEdgeWidthDp = 16f,
+                rightEdgeWidthDp = 42f,
                 sideMinimumSwipeDistanceDp = 40f,
                 bottomMinimumSwipeDistanceDp = 50f,
                 maximumArmDurationMs = 800L,
@@ -66,6 +70,8 @@ class GestureSettingsRepositoryTest {
         val updated = repo.configuration.first()
         assertFalse(updated.enabled)
         assertEquals(30f, updated.edgeWidthDp, 0.001f)
+        assertEquals(16f, updated.leftEdgeWidthDp, 0.001f)
+        assertEquals(42f, updated.rightEdgeWidthDp, 0.001f)
         assertEquals(40f, updated.sideMinimumSwipeDistanceDp, 0.001f)
         assertEquals(50f, updated.bottomMinimumSwipeDistanceDp, 0.001f)
         assertEquals(800L, updated.maximumArmDurationMs)
@@ -116,5 +122,37 @@ class GestureSettingsRepositoryTest {
         // An un-overridden instance on the same store confirms 123L was indeed persisted.
         val unoverriddenRepo = GestureSettingsRepository(dataStore = store)
         assertEquals(123L, unoverriddenRepo.read().recentsHoldMs)
+    }
+
+    @Test
+    fun `legacy edge_width_dp populates both left and right widths when new keys are absent`() = runBlocking {
+        val legacyKey = floatPreferencesKey("edge_width_dp")
+        val store = MemoryDataStore(preferencesOf(legacyKey to 32f))
+        val repo = GestureSettingsRepository(store)
+
+        val config = repo.read()
+        assertEquals(32f, config.edgeWidthDp, 0.001f)
+        assertEquals(32f, config.leftEdgeWidthDp, 0.001f)
+        assertEquals(32f, config.rightEdgeWidthDp, 0.001f)
+
+        // Updating only the left edge keeps the migrated right and bottom widths intact.
+        repo.update { it.copy(leftEdgeWidthDp = 14f) }
+        val updated = repo.read()
+        assertEquals(32f, updated.edgeWidthDp, 0.001f)
+        assertEquals(14f, updated.leftEdgeWidthDp, 0.001f)
+        assertEquals(32f, updated.rightEdgeWidthDp, 0.001f)
+    }
+
+    @Test
+    fun `partial migration falls back only for the missing side width key`() = runBlocking {
+        val legacyKey = floatPreferencesKey("edge_width_dp")
+        val leftKey = floatPreferencesKey("left_edge_width_dp")
+        val store = MemoryDataStore(preferencesOf(legacyKey to 28f, leftKey to 12f))
+        val repo = GestureSettingsRepository(store)
+
+        val config = repo.read()
+        assertEquals(28f, config.edgeWidthDp, 0.001f)
+        assertEquals(12f, config.leftEdgeWidthDp, 0.001f)
+        assertEquals(28f, config.rightEdgeWidthDp, 0.001f)
     }
 }

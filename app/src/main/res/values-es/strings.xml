@@ -271,6 +271,7 @@
     <!-- Gesture settings. -->
     <string name="section_gestures">Ajustes de gestos</string>
     <string name="gesture_settings_summary">Borde %1$d dp, lateral %2$d dp, inferior %3$d dp</string>
+    <string name="gesture_settings_summary_asymmetric">Izq. %1$d dp, der. %2$d dp, lateral %3$d dp, inferior %4$d dp</string>
     <string name="gestures_title">Tus gestos</string>
     <string name="gesture_back_name">Atrás</string>
     <string name="gesture_back_how">Desliza hacia dentro desde cualquiera de los lados</string>
@@ -287,7 +288,8 @@
     <string name="gesture_circle_to_search_name">Circle to Search</string>
     <string name="gesture_circle_to_search_how">Mantén pulsado el centro del borde inferior</string>
     <string name="section_edges">Bordes</string>
-    <string name="label_edge_width">Ancho del borde</string>
+    <string name="label_left_edge_width">Ancho del borde izquierdo</string>
+    <string name="label_right_edge_width">Ancho del borde derecho</string>
     <string name="label_left_edge_back">Borde izquierdo</string>
     <string name="label_right_edge_back">Borde derecho</string>
     <string name="label_landscape_confirm">Confirmar en horizontal</string>
@@ -353,6 +355,7 @@
     <string name="update_obtainium_get">Obtener Obtainium</string>
     <string name="snackbar_repo_url_copied">URL del repositorio copiada</string>
     <string name="snackbar_obtainium_not_installed">Obtainium no está instalado. URL del repositorio copiada.</string>
+    <string name="snackbar_obtainium_open_failed">No se pudo abrir Obtainium. URL del repositorio copiada.</string>
 
     <!-- Troubleshooting. -->
     <string name="section_troubleshooting">Solución de problemas</string>

@@ -201,6 +201,18 @@ class LandscapeConfirmTest {
     }
 
     @Test
+    fun `detaching mid-confirmation clears confirming so the pill still expires`() {
+        val screen = Screen()
+        screen.swipeUp()
+        screen.confirm.onDown(ScreenEdge.BOTTOM, screen.time)
+        screen.confirm.onDetach()
+        assertTrue(screen.confirm.pillShown)
+        screen.time += ConfirmPill.WINDOW_MS
+        screen.confirm.expire(screen.time)
+        assertFalse(screen.confirm.pillShown)
+    }
+
+    @Test
     fun `a sideways app switch asks for the same confirmation`() {
         val screen = Screen(GestureConfiguration(appSwitchEnabled = true))
         screen.swipeRight()

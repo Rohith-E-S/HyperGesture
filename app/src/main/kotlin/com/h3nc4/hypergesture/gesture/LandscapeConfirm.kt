@@ -90,6 +90,11 @@ class LandscapeConfirm(private val windowMs: Long = ConfirmPill.WINDOW_MS) {
         expire(nowMs)
     }
 
+    /** Detaching kills an in-flight stream whose UP never arrives; keep the pill, drop confirming. */
+    fun onDetach() {
+        confirming = false
+    }
+
     /** A touch that started inside the window keeps the pill until it ends. */
     fun expire(nowMs: Long) {
         val expiry = expiresAtMs ?: return

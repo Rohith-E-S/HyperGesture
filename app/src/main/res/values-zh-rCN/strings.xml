@@ -267,6 +267,7 @@
     <!-- Gesture settings. -->
     <string name="section_gestures">手势设置</string>
     <string name="gesture_settings_summary">边缘 %1$d dp，侧滑 %2$d dp，底滑 %3$d dp</string>
+    <string name="gesture_settings_summary_asymmetric">左侧 %1$d dp，右侧 %2$d dp，侧滑 %3$d dp，底滑 %4$d dp</string>
     <string name="gestures_title">你的手势</string>
     <string name="gesture_back_name">返回</string>
     <string name="gesture_back_how">从任意一侧向内滑动</string>
@@ -283,7 +284,8 @@
     <string name="gesture_circle_to_search_name">Circle to Search</string>
     <string name="gesture_circle_to_search_how">按住底部边缘中间位置不动</string>
     <string name="section_edges">边缘</string>
-    <string name="label_edge_width">边缘宽度</string>
+    <string name="label_left_edge_width">左侧边缘宽度</string>
+    <string name="label_right_edge_width">右侧边缘宽度</string>
     <string name="label_left_edge_back">左侧边缘</string>
     <string name="label_right_edge_back">右侧边缘</string>
     <string name="label_landscape_confirm">横屏防误触</string>
@@ -332,7 +334,7 @@
     <string name="update_http_error">GitHub 返回了 HTTP %1$d，请稍后重试。</string>
     <string name="update_bad_response">GitHub 返回了应用无法解析的内容（%1$s）。</string>
     <string name="update_downloading">正在下载 %1$s…</string>
-    <string name="update_permission_needed">HyperGesture 需要你的许可才能安装更新。允许后返回此处，下载将自动开始。</string>
+    <string name="update_permission_needed">Android 需要你的许可才能让 HyperGesture 安装更新。允许后返回此处，下载将自动开始。</string>
     <string name="update_confirming">请在系统提示中确认更新。</string>
     <string name="update_checksum_mismatch">下载文件与 GitHub 公布的校验和不匹配，已删除且未进行安装。</string>
     <string name="update_blocked_host">下载被重定向至 %1$s（非 GitHub 域名），已停止。</string>
@@ -349,6 +351,7 @@
     <string name="update_obtainium_get">获取 Obtainium</string>
     <string name="snackbar_repo_url_copied">已复制仓库 URL</string>
     <string name="snackbar_obtainium_not_installed">未安装 Obtainium。已复制仓库 URL。</string>
+    <string name="snackbar_obtainium_open_failed">无法打开 Obtainium。已复制仓库 URL。</string>
 
     <!-- Troubleshooting. -->
     <string name="section_troubleshooting">故障排查</string>

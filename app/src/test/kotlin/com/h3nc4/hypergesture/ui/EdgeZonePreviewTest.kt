@@ -31,7 +31,7 @@ class EdgeZonePreviewTest {
 
     @Test
     fun `invalid dimensions or density return null`() {
-        val state = EdgePreviewState.from(EdgePreviewMode.EDGE_WIDTH, GestureConfiguration())
+        val state = EdgePreviewState.from(EdgePreviewMode.LEFT_EDGE_WIDTH, GestureConfiguration())
         assertNull(computeEdgeOverlayGeometry(DisplayEdgeSpecs(0f, 2400f, 3f), state))
         assertNull(computeEdgeOverlayGeometry(DisplayEdgeSpecs(0.5f, 2400f, 3f), state))
         assertNull(computeEdgeOverlayGeometry(DisplayEdgeSpecs(1080f, -10f, 3f), state))
@@ -48,7 +48,7 @@ class EdgeZonePreviewTest {
     fun `hyperos portrait profile matches calculateStripDimensions 1 to 1`() {
         val edgeDp = 24f
         val state = EdgePreviewState.from(
-            EdgePreviewMode.EDGE_WIDTH,
+            EdgePreviewMode.LEFT_EDGE_WIDTH,
             GestureConfiguration(edgeWidthDp = edgeDp),
         )
         val specs = DisplayEdgeSpecs(
@@ -94,7 +94,7 @@ class EdgeZonePreviewTest {
     fun `pixel portrait profile matches fractional density strip sizing`() {
         val edgeDp = 22f
         val state = EdgePreviewState.from(
-            EdgePreviewMode.EDGE_WIDTH,
+            EdgePreviewMode.LEFT_EDGE_WIDTH,
             GestureConfiguration(edgeWidthDp = edgeDp),
         )
         val specs = DisplayEdgeSpecs(
@@ -297,13 +297,32 @@ class EdgeZonePreviewTest {
         val specs = DisplayEdgeSpecs(1080f, 2400f, 3f)
         val min = computeEdgeOverlayGeometry(
             specs,
-            EdgePreviewState(EdgePreviewMode.EDGE_WIDTH, EDGE_WIDTH_MIN_DP, SIDE_SWIPE_MIN_DP, BOTTOM_SWIPE_MIN_DP, true, true),
+            EdgePreviewState(
+                mode = EdgePreviewMode.LEFT_EDGE_WIDTH,
+                leftEdgeWidthDp = EDGE_WIDTH_MIN_DP,
+                rightEdgeWidthDp = EDGE_WIDTH_MIN_DP,
+                bottomEdgeWidthDp = EDGE_WIDTH_MIN_DP,
+                sideSwipeDistanceDp = SIDE_SWIPE_MIN_DP,
+                bottomSwipeDistanceDp = BOTTOM_SWIPE_MIN_DP,
+                leftEdgeEnabled = true,
+                rightEdgeEnabled = true,
+            ),
         )!!
         val max = computeEdgeOverlayGeometry(
             specs,
-            EdgePreviewState(EdgePreviewMode.EDGE_WIDTH, EDGE_WIDTH_MAX_DP, SIDE_SWIPE_MAX_DP, BOTTOM_SWIPE_MAX_DP, true, true),
+            EdgePreviewState(
+                mode = EdgePreviewMode.RIGHT_EDGE_WIDTH,
+                leftEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                rightEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                bottomEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                sideSwipeDistanceDp = SIDE_SWIPE_MAX_DP,
+                bottomSwipeDistanceDp = BOTTOM_SWIPE_MAX_DP,
+                leftEdgeEnabled = true,
+                rightEdgeEnabled = true,
+            ),
         )!!
         assertTrue(min.leftStrip!!.width < max.leftStrip!!.width)
+        assertTrue(min.rightStrip!!.width < max.rightStrip!!.width)
         assertTrue(min.leftSwipeDistancePx < max.leftSwipeDistancePx)
         assertTrue(min.bottomSwipeDistancePx < max.bottomSwipeDistancePx)
 
@@ -318,9 +337,19 @@ class EdgeZonePreviewTest {
                 cutout = DisplayCutoutInsets(Float.NaN, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY, -10f),
                 corners = DisplayCornerRadii(Float.NaN, -5f, Float.POSITIVE_INFINITY, 100f),
             ),
-            EdgePreviewState(EdgePreviewMode.EDGE_WIDTH, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, true, true),
+            EdgePreviewState(
+                mode = EdgePreviewMode.LEFT_EDGE_WIDTH,
+                leftEdgeWidthDp = Float.NaN,
+                rightEdgeWidthDp = Float.POSITIVE_INFINITY,
+                bottomEdgeWidthDp = Float.NEGATIVE_INFINITY,
+                sideSwipeDistanceDp = Float.POSITIVE_INFINITY,
+                bottomSwipeDistanceDp = Float.NEGATIVE_INFINITY,
+                leftEdgeEnabled = true,
+                rightEdgeEnabled = true,
+            ),
         )!!
         assertTrue(nan.leftStrip!!.width.isFinite() && nan.leftStrip.width > 0f)
+        assertTrue(nan.rightStrip!!.width.isFinite() && nan.rightStrip.width > 0f)
         assertTrue(nan.bottomStrip.height.isFinite() && nan.bottomStrip.height > 0f)
         assertEquals(100f, nan.screenCorners.bottomLeft, 0.01f)
         assertEquals(0f, nan.screenCorners.topLeft, 0.01f)
@@ -329,10 +358,64 @@ class EdgeZonePreviewTest {
 
         val hugeDensity = computeEdgeOverlayGeometry(
             DisplayEdgeSpecs(widthPx = 1080f, heightPx = 2400f, density = 1e9f, navLeftPx = 500f),
-            EdgePreviewState(EdgePreviewMode.EDGE_WIDTH, EDGE_WIDTH_MAX_DP, SIDE_SWIPE_MAX_DP, BOTTOM_SWIPE_MAX_DP, true, true),
+            EdgePreviewState(
+                mode = EdgePreviewMode.RIGHT_EDGE_WIDTH,
+                leftEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                rightEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                bottomEdgeWidthDp = EDGE_WIDTH_MAX_DP,
+                sideSwipeDistanceDp = SIDE_SWIPE_MAX_DP,
+                bottomSwipeDistanceDp = BOTTOM_SWIPE_MAX_DP,
+                leftEdgeEnabled = true,
+                rightEdgeEnabled = true,
+            ),
         )!!
         assertEquals(1080f, hugeDensity.leftStrip!!.width, 0.01f)
         assertEquals(1080f, hugeDensity.rightStrip!!.width, 0.01f)
         assertEquals(2400f, hugeDensity.bottomStrip.height, 0.01f)
+    }
+
+    @Test
+    fun `asymmetric left and right edge widths match calculateStripDimensions independently`() {
+        val config = GestureConfiguration(
+            edgeWidthDp = 22f,
+            leftEdgeWidthDp = 16f,
+            rightEdgeWidthDp = 34f,
+        )
+        val specs = DisplayEdgeSpecs(
+            widthPx = 1080f,
+            heightPx = 2400f,
+            density = 3.0f,
+            navLeftPx = 0f,
+            navRightPx = 0f,
+            navBottomPx = 48f,
+        )
+        val screen = ScreenGeometry(
+            widthPx = 1080,
+            heightPx = 2400,
+            density = 3.0f,
+            navLeftPx = 0,
+            navRightPx = 0,
+            navBottomPx = 48,
+        )
+
+        val leftPreview = computeEdgeOverlayGeometry(
+            specs,
+            EdgePreviewState.from(EdgePreviewMode.LEFT_EDGE_WIDTH, config),
+        )!!
+        val rightPreview = computeEdgeOverlayGeometry(
+            specs,
+            EdgePreviewState.from(EdgePreviewMode.RIGHT_EDGE_WIDTH, config),
+        )!!
+
+        val expectedLeft = calculateStripDimensions(ScreenEdge.LEFT, 16f, screen).widthPx.toFloat()
+        val expectedRight = calculateStripDimensions(ScreenEdge.RIGHT, 34f, screen).widthPx.toFloat()
+        val expectedBottom = calculateStripDimensions(ScreenEdge.BOTTOM, 22f, screen).heightPx.toFloat()
+
+        assertEquals(expectedLeft, leftPreview.leftStrip!!.width, 0.01f)
+        assertEquals(expectedRight, leftPreview.rightStrip!!.width, 0.01f)
+        assertEquals(expectedBottom, leftPreview.bottomStrip.height, 0.01f)
+        assertEquals(expectedLeft, rightPreview.leftStrip!!.width, 0.01f)
+        assertEquals(expectedRight, rightPreview.rightStrip!!.width, 0.01f)
+        assertEquals(expectedBottom, rightPreview.bottomStrip.height, 0.01f)
     }
 }

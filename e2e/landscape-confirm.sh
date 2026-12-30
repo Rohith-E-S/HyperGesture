@@ -69,12 +69,8 @@ stalled() {
   log_has "unused (TOO_SLOW_TO_ARM)" || return 1
   [ "$1" -lt 3 ] || return 1
   echo "   a swipe arrived too slow to arm, running the case again (attempt $1 of 3)" >&2
-  release_try=1
-  # shellcheck disable=SC2310 # a missing line is the retry signal
-  while [ "${release_try}" -le 10 ] && ! log_has "strips interactive again"; do
-    sleep 1
-    release_try=$((release_try + 1))
-  done
+  # shellcheck disable=SC2310 # a timeout still retries the case below
+  wait_for_stream_release || true
 }
 
 # A previous suite may have left the display turned, and warm_input swipes in portrait.
@@ -103,7 +99,7 @@ while [ "${case_try}" -le 3 ]; do
   open_in_landscape
   reset_log
   # One device shell keeps the focus check between the swipes inside the 2 s window.
-  between="$("${ADB_BIN}" shell "input swipe $((L_WIDTH / 2)) ${L_BOTTOM_Y} $((L_WIDTH / 2)) ${L_TOP_Y} 120 && sleep 0.3 && dumpsys window | grep mCurrentFocus && input swipe $((L_WIDTH / 2)) ${L_BOTTOM_Y} $((L_WIDTH / 2)) ${L_TOP_Y} 120" | tr -d '\r')"
+  between="$("${ADB_BIN}" shell "input swipe $((L_WIDTH / 2)) ${L_BOTTOM_Y} $((L_WIDTH / 2)) ${L_TOP_Y} 120 && sleep 0.3 && (dumpsys window | grep mCurrentFocus || true) && input swipe $((L_WIDTH / 2)) ${L_BOTTOM_Y} $((L_WIDTH / 2)) ${L_TOP_Y} 120" | tr -d '\r')"
   sleep 2
   # shellcheck disable=SC2310 # a false predicate means the swipes arrived in time
   stalled "${case_try}" || break

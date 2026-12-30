@@ -27,6 +27,8 @@ class GestureDefaultsTest {
     fun `reset restores every setting the gesture screen shows`() {
         val current = GestureConfiguration(
             edgeWidthDp = 64f,
+            leftEdgeWidthDp = 12f,
+            rightEdgeWidthDp = 48f,
             sideMinimumSwipeDistanceDp = 80f,
             bottomMinimumSwipeDistanceDp = 60f,
             maximumArmDurationMs = 3000L,
@@ -59,5 +61,18 @@ class GestureDefaultsTest {
         assertEquals(900L, reset.circleToSearchHoldMs)
         assertEquals(30f, reset.holdStillnessDp, 0f)
         assertEquals(2f, reset.offAxisToleranceRatio, 0f)
+    }
+
+    @Test
+    fun `edgeWidthDpFor returns independent left, right, and bottom widths`() {
+        val config = GestureConfiguration(
+            edgeWidthDp = 22f,
+            leftEdgeWidthDp = 14f,
+            rightEdgeWidthDp = 36f,
+        )
+
+        assertEquals(14f, config.edgeWidthDpFor(ScreenEdge.LEFT), 0f)
+        assertEquals(36f, config.edgeWidthDpFor(ScreenEdge.RIGHT), 0f)
+        assertEquals(22f, config.edgeWidthDpFor(ScreenEdge.BOTTOM), 0f)
     }
 }

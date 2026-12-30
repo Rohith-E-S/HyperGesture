@@ -156,4 +156,31 @@ class ScreenGeometryTest {
         assertEquals(130, dims.heightPx)
         assertEquals(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, dims.gravity)
     }
+
+    @Test
+    fun `strip dimensions avoid Int overflow for extreme screen sizes`() {
+        val geometry = ScreenGeometry(
+            widthPx = Int.MAX_VALUE,
+            heightPx = Int.MAX_VALUE,
+            density = 1f,
+            navLeftPx = 0,
+            navRightPx = 0,
+            navBottomPx = 0,
+        )
+        val expectedSideHeight = ((Int.MAX_VALUE.toLong() * 80L) / 100L).toInt()
+        val expectedBottomWidth = ((Int.MAX_VALUE.toLong() * 90L) / 100L).toInt()
+
+        assertEquals(
+            expectedSideHeight,
+            calculateStripDimensions(ScreenEdge.LEFT, 20f, geometry).heightPx,
+        )
+        assertEquals(
+            expectedSideHeight,
+            calculateStripDimensions(ScreenEdge.RIGHT, 20f, geometry).heightPx,
+        )
+        assertEquals(
+            expectedBottomWidth,
+            calculateStripDimensions(ScreenEdge.BOTTOM, 20f, geometry).widthPx,
+        )
+    }
 }

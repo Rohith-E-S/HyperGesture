@@ -171,11 +171,17 @@ wait_for_stream_release() {
 
 resumed_activity() {
   "${ADB_BIN}" shell dumpsys activity activities 2>/dev/null |
-    tr -d '\r' | grep -oE 'topResumedActivity.*' | head -1 || true
+    tr -d '\r' 2>/dev/null | grep -oE 'topResumedActivity.*' | head -1 || true
 }
 
 ################################################################################
 # Input
+
+# app_has_focus - true when the window manager reports the test app as focused.
+app_has_focus() {
+  "${ADB_BIN}" shell dumpsys window 2>/dev/null | tr -d '\r' |
+    grep -E "mCurrentFocus.*${PKG}" >/dev/null
+}
 
 # monkey returns when the intent is sent, not when the app has drawn, and a stream
 # delivered mid-draw arrives too slow to arm. So wait for the window.
@@ -183,9 +189,14 @@ open_test_app() {
   "${ADB_BIN}" shell monkey -p "${PKG}" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
   focus_try=1
   while [ "${focus_try}" -le 20 ]; do
-    if "${ADB_BIN}" shell dumpsys window 2>/dev/null | tr -d '\r' |
-      grep -qE "mCurrentFocus.*${PKG}"; then
-      break
+    # shellcheck disable=SC2310 # missing focus is the retry signal, not an error
+    if app_has_focus; then
+      sleep 1
+      # Re-check after settling: a finishing Back/Home or launcher resume can steal focus back.
+      # shellcheck disable=SC2310 # lost focus is the retry signal, not an error
+      if app_has_focus; then
+        return 0
+      fi
     fi
     if [ "${focus_try}" -ge 2 ]; then
       "${ADB_BIN}" shell am start -n "${PKG}/.ui.MainActivity" >/dev/null 2>&1 || true
@@ -193,7 +204,8 @@ open_test_app() {
     sleep 1
     focus_try=$((focus_try + 1))
   done
-  sleep 1
+  echo "Timed out waiting for ${PKG} focus" >&2
+  return 1
 }
 
 # A quick continuous swipe: never holds still, so it can only ever mean the
@@ -278,7 +290,7 @@ geometry() {
   if [ -z "${strip_h}" ]; then
     echo "The strips were never installed (no 'strip BOTTOM installed' in 30s)." >&2
     echo "Last HyperGesture log lines:" >&2
-    "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | tail -10 | sed 's/^/    /' >&2
+    "${ADB_BIN}" logcat -d -s HyperGesture 2>/dev/null | tr -d '\r' | tail -30 | sed 's/^/    /' >&2
     exit 1
   fi
   BOTTOM_Y=$((HEIGHT - strip_h + 8))
@@ -296,7 +308,7 @@ dump_nodes() {
   dump_try=1
   while [ "${dump_try}" -le 3 ]; do
     "${ADB_BIN}" shell rm -f /sdcard/hg-ui.xml >/dev/null 2>&1 || true
-    if "${ADB_BIN}" shell uiautomator dump /sdcard/hg-ui.xml 2>/dev/null | grep -q 'dumped to'; then
+    if "${ADB_BIN}" shell uiautomator dump /sdcard/hg-ui.xml 2>/dev/null | grep 'dumped to' >/dev/null; then
       break
     fi
     sleep 1
@@ -309,7 +321,7 @@ dump_nodes() {
 # tap_node <node line> - taps the centre of its bounds.
 tap_node() {
   b="$(printf '%s\n' "$1" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p')"
-  [ -n "${b}" ] || return 0
+  [ -n "${b}" ] || return 1
   # shellcheck disable=SC2086 # the four bounds are meant to split
   set -- ${b}
   "${ADB_BIN}" shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)) >/dev/null
@@ -333,6 +345,12 @@ string_res() {
 
 # scroll_app <up|down> - drags the app's own content, clear of every edge strip.
 scroll_app() {
+  # Never swipe on the launcher: an upward drag opens the app drawer.
+  # shellcheck disable=SC2310 # lost focus triggers a relaunch instead of scrolling the launcher
+  if ! app_has_focus; then
+    # shellcheck disable=SC2310 # a relaunch timeout is returned to the caller
+    open_test_app || return 1
+  fi
   size="$("${ADB_BIN}" shell wm size | tr -d '\r' | awk -F': *' '{print $2}' | tail -1)"
   w="${size%x*}"
   h="${size#*x}"
@@ -348,13 +366,27 @@ scroll_app() {
 # find_id <tag> - scrolls the app from the top until that node's centre clears the bottom
 # strip, which takes a tap there for itself, and prints the node.
 find_id() {
-  scroll_app up
-  scroll_app up
+  # shellcheck disable=SC2310 # lost focus triggers a relaunch before scrolling
+  if ! app_has_focus; then
+    # shellcheck disable=SC2310 # a relaunch timeout is returned to the caller
+    open_test_app || return 1
+  fi
+  # shellcheck disable=SC2310 # a scroll failure aborts the search cleanly
+  scroll_app up || return 1
+  # shellcheck disable=SC2310 # a scroll failure aborts the search cleanly
+  scroll_app up || return 1
   size="$("${ADB_BIN}" shell wm size | tr -d '\r' | awk -F': *' '{print $2}' | tail -1)"
   clear_y=$((${size#*x} - 260))
   found=''
   tries=1
   while [ "${tries}" -le 8 ]; do
+    # shellcheck disable=SC2310 # focus drift triggers a relaunch instead of reading the launcher
+    if ! app_has_focus; then
+      # shellcheck disable=SC2310 # a relaunch timeout is returned to the caller
+      open_test_app || return 1
+      tries=$((tries + 1))
+      continue
+    fi
     screen="$(ui_nodes)"
     found="$(printf '%s\n' "${screen}" | grep -m1 "resource-id=\"$1\"" || true)"
     centre="$(printf '%s\n' "${found}" |
@@ -364,11 +396,19 @@ find_id() {
       printf '%s\n' "${found}"
       return 0
     fi
-    scroll_app down
+    # shellcheck disable=SC2310 # a scroll failure aborts the search cleanly
+    scroll_app down || return 1
     sleep 1
     tries=$((tries + 1))
   done
   [ -n "${found}" ] || return 1
+  centre="$(printf '%s\n' "${found}" |
+    sed -n 's/.*bounds="\[[0-9]*,\([0-9]*\)\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p' |
+    awk '{print int(($1 + $2) / 2)}')"
+  if [ -z "${centre}" ] || [ "${centre}" -ge "${clear_y}" ]; then
+    echo "Found '$1' but its centre (${centre:-unknown}) stayed below clear_y=${clear_y}" >&2
+    return 1
+  fi
   printf '%s\n' "${found}"
 }
 
@@ -391,6 +431,11 @@ set_toggle_id() {
   tapped=''
   tries=1
   while [ "${tries}" -le 6 ]; do
+    # shellcheck disable=SC2310 # lost focus triggers a relaunch before looking for the switch
+    if ! app_has_focus; then
+      # shellcheck disable=SC2310 # a relaunch timeout is returned to the caller
+      open_test_app || return 1
+    fi
     # shellcheck disable=SC2310 # a missing node is retried and then reported below
     node="$(find_id "$1" || true)"
     case "${node}" in
@@ -422,6 +467,12 @@ set_toggle_id() {
 to_home() {
   back_try=1
   while [ "${back_try}" -le 6 ]; do
+    # Without focus on the app, missing nav_back would look like home.
+    # shellcheck disable=SC2310 # lost focus triggers a relaunch instead of assuming home
+    if ! app_has_focus; then
+      # shellcheck disable=SC2310 # a relaunch timeout is returned to the caller
+      open_test_app || return 1
+    fi
     back_node="$(ui_nodes | grep -m1 'resource-id="nav_back"' || true)"
     if [ -z "${back_node}" ]; then
       return 0
@@ -430,11 +481,17 @@ to_home() {
     sleep 1
     back_try=$((back_try + 1))
   done
+  echo "Timed out returning home (nav_back still visible)" >&2
+  return 1
 }
 
 open_home() {
   open_test_app
   to_home
+  # shellcheck disable=SC2310 # lost focus after nav_back triggers a relaunch
+  if ! app_has_focus; then
+    open_test_app
+  fi
 }
 
 # open_screen <row tag> [<tag on that screen>] - opens the screen behind that row on home. With a
@@ -443,8 +500,13 @@ open_screen() {
   open_try=1
   while [ "${open_try}" -le 3 ]; do
     open_home
-    # shellcheck disable=SC2310 # a missing row is reported by the caller's own assertion
-    tap_id "$1" || echo "   no '$1' row on home" >&2
+    # shellcheck disable=SC2310 # a missing row retries when $2 is set, or fails below
+    if ! tap_id "$1"; then
+      echo "   no '$1' row on home" >&2
+      [ -n "${2:-}" ] || return 1
+      open_try=$((open_try + 1))
+      continue
+    fi
     sleep 1
     # shellcheck disable=SC2310 # a missing node is the retry signal, not an error
     if [ -z "${2:-}" ] || find_id "$2" >/dev/null; then
@@ -454,6 +516,8 @@ open_screen() {
     ui_nodes | grep -o 'resource-id="[^"]\{1,\}"\|text="[^"]\{1,\}"' | sed 's/^/      /' >&2
     open_try=$((open_try + 1))
   done
+  echo "Failed to open '$1' (target: '${2:-none}')" >&2
+  return 1
 }
 
 # bottom_strip_frame - the left, top, right and bottom of the bottom strip's window as the window
@@ -476,8 +540,8 @@ bottom_strip_frame() {
 
 # display_rotation - 0 to 3, as the window manager has it now.
 display_rotation() {
-  "${ADB_BIN}" shell dumpsys window displays 2>/dev/null | tr -d '\r' |
-    sed -n 's/.*mCurrentRotation=ROTATION_\([0-9]*\).*/\1/p' | head -1 |
+  "${ADB_BIN}" shell dumpsys window displays 2>/dev/null | tr -d '\r' 2>/dev/null |
+    sed -n 's/.*mCurrentRotation=ROTATION_\([0-9]*\).*/\1/p' 2>/dev/null | head -1 |
     awk '{print $1 / 90}'
 }
 

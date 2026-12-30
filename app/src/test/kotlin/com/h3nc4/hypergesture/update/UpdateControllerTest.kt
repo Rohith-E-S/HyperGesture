@@ -21,6 +21,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -92,6 +93,11 @@ class UpdateControllerTest {
     )
 
     private val UpdateController.phase get() = state.value.phase
+
+    @After
+    fun tearDown() {
+        InstallEvents.reset()
+    }
 
     @Test
     fun `switched off, opening the app makes no request`() = runBlocking {
