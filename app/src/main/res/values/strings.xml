@@ -290,10 +290,13 @@
     <string name="section_edges">Edges</string>
     <string name="label_left_edge_width">Left edge width</string>
     <string name="label_right_edge_width">Right edge width</string>
+    <string name="label_bottom_edge_height">Bottom edge height</string>
     <string name="label_left_edge_back">Left edge</string>
     <string name="label_right_edge_back">Right edge</string>
     <string name="label_landscape_confirm">Confirm in landscape</string>
     <string name="label_landscape_confirm_body">Swipe up twice to leave a landscape app</string>
+    <string name="label_keyboard_aware_sides">Keyboard-aware side strips</string>
+    <string name="label_keyboard_aware_sides_body">Shrink side Back zones above the open keyboard</string>
     <string name="section_distance_and_timing">Distance and timing</string>
     <string name="label_side_distance">Side swipe</string>
     <string name="label_bottom_distance">Bottom swipe</string>

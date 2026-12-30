@@ -92,12 +92,37 @@ internal fun GestureSettingsScreen(
             model.update { it.copy(rightEdgeWidthDp = updated) }
         }
         RowDivider()
+        ThresholdSlider(
+            label = stringResource(R.string.label_bottom_edge_height),
+            value = configuration.edgeWidthDp,
+            range = EDGE_WIDTH_MIN_DP..EDGE_WIDTH_MAX_DP,
+            formatter = { stringResource(R.string.value_dp, it) },
+            onPreviewChange = { updated ->
+                onEdgePreviewChange(
+                    EdgePreviewState.from(
+                        EdgePreviewMode.BOTTOM_EDGE_HEIGHT,
+                        configuration.copy(edgeWidthDp = updated),
+                    ),
+                )
+            },
+        ) { updated ->
+            onEdgePreviewChange(null)
+            model.update { it.copy(edgeWidthDp = updated) }
+        }
+        RowDivider()
         ToggleRow(
             label = stringResource(R.string.label_landscape_confirm),
             checked = configuration.landscapeConfirmEnabled,
             supporting = stringResource(R.string.label_landscape_confirm_body),
             tag = TestTags.SWITCH_LANDSCAPE_CONFIRM,
         ) { updated -> model.update { it.copy(landscapeConfirmEnabled = updated) } }
+        RowDivider()
+        ToggleRow(
+            label = stringResource(R.string.label_keyboard_aware_sides),
+            checked = configuration.keyboardAwareSideStripsEnabled,
+            supporting = stringResource(R.string.label_keyboard_aware_sides_body),
+            tag = TestTags.SWITCH_KEYBOARD_AWARE_SIDES,
+        ) { updated -> model.update { it.copy(keyboardAwareSideStripsEnabled = updated) } }
     }
 
     SectionHeader(stringResource(R.string.section_distance_and_timing))
