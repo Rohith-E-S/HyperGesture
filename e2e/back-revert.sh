@@ -31,15 +31,18 @@ geometry
 warm_input
 
 # swipe_path <x>... - one finger through each x at mid-height, lifted at the last.
+# Sent as a single shell call so ADB round trips on a loaded runner cannot stretch the
+# gesture past the arm window or into a mid-stream strip reinstall.
 swipe_path() {
-  "${ADB_BIN}" shell input motionevent DOWN "$1" "${MID_Y}" >/dev/null
+  cmd="input motionevent DOWN $1 ${MID_Y}"
   last="$1"
   shift
   for x in "$@"; do
-    "${ADB_BIN}" shell input motionevent MOVE "${x}" "${MID_Y}" >/dev/null
+    cmd="${cmd} && input motionevent MOVE ${x} ${MID_Y}"
     last="${x}"
   done
-  "${ADB_BIN}" shell input motionevent UP "${last}" "${MID_Y}" >/dev/null
+  cmd="${cmd} && input motionevent UP ${last} ${MID_Y}"
+  "${ADB_BIN}" shell "${cmd}" >/dev/null
 }
 
 # assert_stayed <description> - the test app is still the resumed activity.
