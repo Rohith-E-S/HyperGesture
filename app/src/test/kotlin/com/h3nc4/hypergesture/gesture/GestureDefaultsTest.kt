@@ -36,6 +36,7 @@ class GestureDefaultsTest {
             leftEdgeBackEnabled = false,
             rightEdgeBackEnabled = false,
             landscapeConfirmEnabled = false,
+            keyboardAwareSideStripsEnabled = false,
             hapticFeedbackEnabled = false,
         )
 

@@ -65,10 +65,13 @@ internal data class OverlayLayout(
     val bottomLengthPercent: Int = 90,
 )
 
+internal const val MIN_SIDE_STRIP_HEIGHT_DP = 48f
+
 internal data class StripDimensions(
     val widthPx: Int,
     val heightPx: Int,
     val gravity: Int,
+    val yOffsetPx: Int = 0,
 )
 
 private fun scaledPercent(valuePx: Int, percent: Int): Int = ((valuePx.toLong() * percent.toLong()) / 100L).coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
@@ -78,18 +81,26 @@ internal fun calculateStripDimensions(
     edgeWidthDp: Float,
     geometry: ScreenGeometry,
     layout: OverlayLayout = OverlayLayout(),
+    imeBottomPx: Int = 0,
+    minSideHeightDp: Float = MIN_SIDE_STRIP_HEIGHT_DP,
 ): StripDimensions {
     val thicknessPx = (edgeWidthDp * geometry.density).toInt().coerceAtLeast(1)
     return when (edge) {
-        ScreenEdge.LEFT -> StripDimensions(
+        ScreenEdge.LEFT -> sideStripDimensions(
             widthPx = thicknessPx + geometry.navLeftPx,
-            heightPx = scaledPercent(geometry.heightPx, layout.sideLengthPercent),
-            gravity = Gravity.START or Gravity.CENTER_VERTICAL,
+            horizontalGravity = Gravity.START,
+            geometry = geometry,
+            layout = layout,
+            imeBottomPx = imeBottomPx,
+            minSideHeightDp = minSideHeightDp,
         )
-        ScreenEdge.RIGHT -> StripDimensions(
+        ScreenEdge.RIGHT -> sideStripDimensions(
             widthPx = thicknessPx + geometry.navRightPx,
-            heightPx = scaledPercent(geometry.heightPx, layout.sideLengthPercent),
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL,
+            horizontalGravity = Gravity.END,
+            geometry = geometry,
+            layout = layout,
+            imeBottomPx = imeBottomPx,
+            minSideHeightDp = minSideHeightDp,
         )
         ScreenEdge.BOTTOM -> StripDimensions(
             widthPx = scaledPercent(geometry.widthPx, layout.bottomLengthPercent),
@@ -97,4 +108,33 @@ internal fun calculateStripDimensions(
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
         )
     }
+}
+
+private fun sideStripDimensions(
+    widthPx: Int,
+    horizontalGravity: Int,
+    geometry: ScreenGeometry,
+    layout: OverlayLayout,
+    imeBottomPx: Int,
+    minSideHeightDp: Float,
+): StripDimensions {
+    val defaultHeightPx = scaledPercent(geometry.heightPx, layout.sideLengthPercent)
+    if (imeBottomPx <= 0) {
+        return StripDimensions(
+            widthPx = widthPx,
+            heightPx = defaultHeightPx,
+            gravity = horizontalGravity or Gravity.CENTER_VERTICAL,
+        )
+    }
+    val defaultTopPx = (geometry.heightPx - defaultHeightPx) / 2
+    val defaultBottomPx = defaultTopPx + defaultHeightPx
+    val keyboardTopPx = (geometry.heightPx - imeBottomPx).coerceAtLeast(0)
+    val availableHeightPx = minOf(defaultBottomPx, keyboardTopPx) - defaultTopPx
+    val minHeightPx = (minSideHeightDp * geometry.density).toInt().coerceAtLeast(1)
+    return StripDimensions(
+        widthPx = widthPx,
+        heightPx = if (availableHeightPx < minHeightPx) 0 else availableHeightPx,
+        gravity = horizontalGravity or Gravity.TOP,
+        yOffsetPx = defaultTopPx,
+    )
 }

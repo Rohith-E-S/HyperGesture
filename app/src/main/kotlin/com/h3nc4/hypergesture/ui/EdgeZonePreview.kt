@@ -73,6 +73,7 @@ internal const val BOTTOM_SWIPE_MAX_DP = 60f
 internal enum class EdgePreviewMode {
     LEFT_EDGE_WIDTH,
     RIGHT_EDGE_WIDTH,
+    BOTTOM_EDGE_HEIGHT,
     SIDE_SWIPE,
     BOTTOM_SWIPE,
 }
@@ -481,11 +482,17 @@ internal fun EdgeZonePreviewOverlay(
         ) ?: return@Canvas
 
         val stripFillAlpha = when (activeState.mode) {
-            EdgePreviewMode.LEFT_EDGE_WIDTH, EdgePreviewMode.RIGHT_EDGE_WIDTH -> 0.30f * alpha
+            EdgePreviewMode.LEFT_EDGE_WIDTH,
+            EdgePreviewMode.RIGHT_EDGE_WIDTH,
+            EdgePreviewMode.BOTTOM_EDGE_HEIGHT,
+            -> 0.30f * alpha
             EdgePreviewMode.SIDE_SWIPE, EdgePreviewMode.BOTTOM_SWIPE -> 0.14f * alpha
         }
         val stripBorderAlpha = when (activeState.mode) {
-            EdgePreviewMode.LEFT_EDGE_WIDTH, EdgePreviewMode.RIGHT_EDGE_WIDTH -> 0.90f * alpha
+            EdgePreviewMode.LEFT_EDGE_WIDTH,
+            EdgePreviewMode.RIGHT_EDGE_WIDTH,
+            EdgePreviewMode.BOTTOM_EDGE_HEIGHT,
+            -> 0.90f * alpha
             EdgePreviewMode.SIDE_SWIPE, EdgePreviewMode.BOTTOM_SWIPE -> 0.45f * alpha
         }
         val borderPx = 2.dp.toPx()
@@ -545,6 +552,24 @@ internal fun EdgeZonePreviewOverlay(
                         primary,
                         0.10f * alpha,
                         0.30f * alpha,
+                        borderPx,
+                        innerCornerPx,
+                    )
+                }
+                EdgePreviewMode.BOTTOM_EDGE_HEIGHT -> {
+                    geometry.leftStrip?.let {
+                        drawEdgeBand(it, screenPath, StripOuterEdge.LEFT, primary, 0.10f * alpha, 0.30f * alpha, borderPx, innerCornerPx)
+                    }
+                    geometry.rightStrip?.let {
+                        drawEdgeBand(it, screenPath, StripOuterEdge.RIGHT, primary, 0.10f * alpha, 0.30f * alpha, borderPx, innerCornerPx)
+                    }
+                    drawEdgeBand(
+                        geometry.bottomStrip,
+                        screenPath,
+                        StripOuterEdge.BOTTOM,
+                        primary,
+                        stripFillAlpha,
+                        stripBorderAlpha,
                         borderPx,
                         innerCornerPx,
                     )

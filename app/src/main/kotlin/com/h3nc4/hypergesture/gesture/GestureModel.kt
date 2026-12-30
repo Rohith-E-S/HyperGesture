@@ -88,6 +88,8 @@ data class GestureConfiguration(
     val hapticFeedbackEnabled: Boolean = true,
     /** On by default, as HyperOS asks for a second bottom swipe in a landscape app. */
     val landscapeConfirmEnabled: Boolean = true,
+    /** On by default: trims left/right Back strips above the soft keyboard when it opens. */
+    val keyboardAwareSideStripsEnabled: Boolean = true,
     /** On by default, matching a long press on the system gesture handle. */
     val circleToSearchEnabled: Boolean = true,
     /** On by default, as the system's own handle waits for the "touch and hold delay". */
@@ -128,6 +130,7 @@ fun GestureConfiguration.withGestureDefaults(): GestureConfiguration {
         leftEdgeBackEnabled = defaults.leftEdgeBackEnabled,
         rightEdgeBackEnabled = defaults.rightEdgeBackEnabled,
         landscapeConfirmEnabled = defaults.landscapeConfirmEnabled,
+        keyboardAwareSideStripsEnabled = defaults.keyboardAwareSideStripsEnabled,
         hapticFeedbackEnabled = defaults.hapticFeedbackEnabled,
     )
 }

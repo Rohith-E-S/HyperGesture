@@ -323,6 +323,7 @@ class EdgeZonePreviewTest {
         )!!
         assertTrue(min.leftStrip!!.width < max.leftStrip!!.width)
         assertTrue(min.rightStrip!!.width < max.rightStrip!!.width)
+        assertTrue(min.bottomStrip.height < max.bottomStrip.height)
         assertTrue(min.leftSwipeDistancePx < max.leftSwipeDistancePx)
         assertTrue(min.bottomSwipeDistancePx < max.bottomSwipeDistancePx)
 

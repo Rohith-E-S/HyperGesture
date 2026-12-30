@@ -158,6 +158,71 @@ class ScreenGeometryTest {
     }
 
     @Test
+    fun `side strip shrinks above open keyboard and keeps bottom unaffected`() {
+        val geometry = ScreenGeometry(
+            widthPx = 1080,
+            heightPx = 2400,
+            density = 3f,
+            navLeftPx = 0,
+            navRightPx = 0,
+            navBottomPx = 70,
+        )
+        // Default side strip: 80% of 2400 = 1920 tall, centered -> top=240, bottom=2160.
+        // Keyboard covers bottom 900px -> keyboardTop=1500 -> height=1500-240=1260.
+        val left = calculateStripDimensions(
+            edge = ScreenEdge.LEFT,
+            edgeWidthDp = 20f,
+            geometry = geometry,
+            imeBottomPx = 900,
+        )
+        assertEquals(60, left.widthPx)
+        assertEquals(1260, left.heightPx)
+        assertEquals(Gravity.START or Gravity.TOP, left.gravity)
+        assertEquals(240, left.yOffsetPx)
+
+        val right = calculateStripDimensions(
+            edge = ScreenEdge.RIGHT,
+            edgeWidthDp = 20f,
+            geometry = geometry,
+            imeBottomPx = 900,
+        )
+        assertEquals(1260, right.heightPx)
+        assertEquals(Gravity.END or Gravity.TOP, right.gravity)
+        assertEquals(240, right.yOffsetPx)
+
+        val bottom = calculateStripDimensions(
+            edge = ScreenEdge.BOTTOM,
+            edgeWidthDp = 20f,
+            geometry = geometry,
+            imeBottomPx = 900,
+        )
+        assertEquals(972, bottom.widthPx)
+        assertEquals(130, bottom.heightPx)
+        assertEquals(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bottom.gravity)
+    }
+
+    @Test
+    fun `side strip hides when keyboard leaves less than minimum height`() {
+        val geometry = ScreenGeometry(
+            widthPx = 2400,
+            heightPx = 1080,
+            density = 3f,
+            navLeftPx = 0,
+            navRightPx = 0,
+            navBottomPx = 0,
+        )
+        // Default top = (1080 - 864) / 2 = 108; keyboard covers 900 -> top=180 -> 72px < 48dp (144px).
+        val left = calculateStripDimensions(
+            edge = ScreenEdge.LEFT,
+            edgeWidthDp = 20f,
+            geometry = geometry,
+            imeBottomPx = 900,
+        )
+        assertEquals(0, left.heightPx)
+        assertEquals(108, left.yOffsetPx)
+    }
+
+    @Test
     fun `strip dimensions avoid Int overflow for extreme screen sizes`() {
         val geometry = ScreenGeometry(
             widthPx = Int.MAX_VALUE,

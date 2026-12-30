@@ -58,6 +58,7 @@ class OverlayReinstallSkipTest {
         assertFalse(shouldSkip(last, last.copy(edgeWidthDp = 24f)))
         assertFalse(shouldSkip(last, last.copy(leftEdgeWidthDp = 16f)))
         assertFalse(shouldSkip(last, last.copy(rightEdgeWidthDp = 32f)))
+        assertFalse(shouldSkip(last, last.copy(keyboardAwareSideStripsEnabled = false)))
     }
 
     @Test

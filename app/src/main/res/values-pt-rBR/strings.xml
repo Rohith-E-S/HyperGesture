@@ -290,10 +290,13 @@
     <string name="section_edges">Bordas</string>
     <string name="label_left_edge_width">Largura da borda esquerda</string>
     <string name="label_right_edge_width">Largura da borda direita</string>
+    <string name="label_bottom_edge_height">Altura da borda inferior</string>
     <string name="label_left_edge_back">Borda esquerda</string>
     <string name="label_right_edge_back">Borda direita</string>
     <string name="label_landscape_confirm">Confirmar na horizontal</string>
     <string name="label_landscape_confirm_body">Deslize duas vezes para cima para sair de um app na horizontal</string>
+    <string name="label_keyboard_aware_sides">Bordas adaptadas ao teclado</string>
+    <string name="label_keyboard_aware_sides_body">Reduz as áreas laterais de Voltar acima do teclado aberto</string>
     <string name="section_distance_and_timing">Distância e tempo</string>
     <string name="label_side_distance">Deslize lateral</string>
     <string name="label_bottom_distance">Deslize inferior</string>

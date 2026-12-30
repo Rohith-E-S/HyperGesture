@@ -286,10 +286,13 @@
     <string name="section_edges">边缘</string>
     <string name="label_left_edge_width">左侧边缘宽度</string>
     <string name="label_right_edge_width">右侧边缘宽度</string>
+    <string name="label_bottom_edge_height">底部边缘高度</string>
     <string name="label_left_edge_back">左侧边缘</string>
     <string name="label_right_edge_back">右侧边缘</string>
     <string name="label_landscape_confirm">横屏防误触</string>
     <string name="label_landscape_confirm_body">横屏应用中上滑两次才会退出</string>
+    <string name="label_keyboard_aware_sides">键盘打开时避让侧边</string>
+    <string name="label_keyboard_aware_sides_body">弹出键盘时将左右返回区域收缩至键盘上方</string>
     <string name="section_distance_and_timing">距离与时间</string>
     <string name="label_side_distance">侧边滑动距离</string>
     <string name="label_bottom_distance">底部滑动距离</string>
