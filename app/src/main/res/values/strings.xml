@@ -429,6 +429,8 @@
     <string name="diag_license">License</string>
     <string name="value_license" translatable="false">GPL-3.0-or-later</string>
     <string name="section_credits">Credits</string>
+    <string name="credit_rohith" translatable="false">Rohith-E-S</string>
+    <string name="credit_rohith_body">Shizuku integration, navigation bar recovery, app switch animation, walkthrough &amp; UI redesign</string>
     <string name="credit_victor" translatable="false">Victor Eduardo</string>
     <string name="credit_victor_body">Circle to Search, Control Center tile</string>
     <string name="credit_cts" translatable="false">MiCTS, CTSLauncher</string>

@@ -425,6 +425,7 @@
     <string name="about_version_summary">Versão %1$s</string>
     <string name="diag_license">Licença</string>
     <string name="section_credits">Créditos</string>
+    <string name="credit_rohith_body">Integração com Shizuku, recuperação da barra de navegação, animação de troca de apps, guia inicial e redesign da interface</string>
     <string name="credit_victor_body">Circle to Search, atalho na Central de controle</string>
     <string name="credit_cts_body">Como o Circle to Search é iniciado</string>
 </resources>

@@ -421,6 +421,7 @@
     <string name="about_version_summary">版本 %1$s</string>
     <string name="diag_license">许可证</string>
     <string name="section_credits">致谢</string>
+    <string name="credit_rohith_body">Shizuku 集成、导航栏恢复、应用切换动画、引导流程与界面重设计</string>
     <string name="credit_victor_body">Circle to Search、控制中心磁贴</string>
     <string name="credit_cts_body">Circle to Search 启动方式</string>
 </resources>
