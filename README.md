@@ -83,7 +83,7 @@ Switch to the **No Shizuku** tab in Setup (or choose **Set up manually** in the 
 4. Add the **HyperGesture** Control Center tile.
 
 > [!NOTE]
-> Without Shizuku, hiding the 3-button bar, keeping it hidden after reboots, one-tap permission setup, and the 1-tap accessibility pause for banking apps are unavailable or require manual steps. On non-rooted devices, Shizuku must be restarted after each reboot.
+> Without Shizuku, **app switching will not work properly**, and hiding the 3-button bar, keeping it hidden after reboots, one-tap permission setup, and the 1-tap accessibility pause for banking apps are unavailable or require manual steps. On non-rooted devices, Shizuku must be restarted after each reboot.
 
 ## Banking & payment apps
 
