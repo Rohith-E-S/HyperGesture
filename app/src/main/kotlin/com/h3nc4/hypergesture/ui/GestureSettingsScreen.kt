@@ -116,13 +116,6 @@ internal fun GestureSettingsScreen(
             supporting = stringResource(R.string.label_landscape_confirm_body),
             tag = TestTags.SWITCH_LANDSCAPE_CONFIRM,
         ) { updated -> model.update { it.copy(landscapeConfirmEnabled = updated) } }
-        RowDivider()
-        ToggleRow(
-            label = stringResource(R.string.label_keyboard_aware_sides),
-            checked = configuration.keyboardAwareSideStripsEnabled,
-            supporting = stringResource(R.string.label_keyboard_aware_sides_body),
-            tag = TestTags.SWITCH_KEYBOARD_AWARE_SIDES,
-        ) { updated -> model.update { it.copy(keyboardAwareSideStripsEnabled = updated) } }
     }
 
     SectionHeader(stringResource(R.string.section_distance_and_timing))

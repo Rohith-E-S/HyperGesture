@@ -295,8 +295,6 @@
     <string name="label_right_edge_back">Right edge</string>
     <string name="label_landscape_confirm">Confirm in landscape</string>
     <string name="label_landscape_confirm_body">Swipe up twice to leave a landscape app</string>
-    <string name="label_keyboard_aware_sides">Keyboard-aware side strips</string>
-    <string name="label_keyboard_aware_sides_body">Shrink side Back zones above the open keyboard</string>
     <string name="section_distance_and_timing">Distance and timing</string>
     <string name="label_side_distance">Side swipe</string>
     <string name="label_bottom_distance">Bottom swipe</string>
@@ -431,6 +429,8 @@
     <string name="diag_license">License</string>
     <string name="value_license" translatable="false">GPL-3.0-or-later</string>
     <string name="section_credits">Credits</string>
+    <string name="credit_rohith" translatable="false">Rohith-E-S</string>
+    <string name="credit_rohith_body">Shizuku integration, navigation bar recovery, app switch animation, walkthrough &amp; UI redesign</string>
     <string name="credit_victor" translatable="false">Victor Eduardo</string>
     <string name="credit_victor_body">Circle to Search, Control Center tile</string>
     <string name="credit_cts" translatable="false">MiCTS, CTSLauncher</string>

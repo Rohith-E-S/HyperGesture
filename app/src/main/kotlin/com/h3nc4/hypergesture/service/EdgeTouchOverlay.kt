@@ -30,7 +30,6 @@ import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import com.h3nc4.hypergesture.diagnostics.FailureLog
 import com.h3nc4.hypergesture.gesture.ConfirmVerdict
@@ -74,13 +73,6 @@ internal class EdgeTouchOverlay(
 
     private val bellies = mutableMapOf<ScreenEdge, BackBellyOverlay>()
 
-    private val imeHiddenEdges = mutableSetOf<ScreenEdge>()
-
-    private var currentConfiguration: GestureConfiguration? = null
-    private var currentGeometry: ScreenGeometry? = null
-    private var imeBottomPx = 0
-    private var pendingImeBottomPx: Int? = null
-
     private var streamHeld = false
     private var pinnedBypass = false
 
@@ -110,15 +102,6 @@ internal class EdgeTouchOverlay(
 
     fun install(configuration: GestureConfiguration, geometry: ScreenGeometry) {
         remove()
-        currentConfiguration = configuration
-        currentGeometry = geometry
-        imeBottomPx = if (configuration.keyboardAwareSideStripsEnabled) {
-            runCatching {
-                windowManager.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
-            }.getOrDefault(0).coerceAtLeast(0)
-        } else {
-            0
-        }
         confirmation.configure(configuration.landscapeConfirmEnabled, geometry.landscape)
         if (configuration.landscapeConfirmEnabled && geometry.landscape) {
             val pillOverlay = ConfirmPillOverlay(context, windowManager, geometry)
@@ -155,11 +138,6 @@ internal class EdgeTouchOverlay(
         strips.clear()
         bellies.values.forEach(BackBellyOverlay::remove)
         bellies.clear()
-        imeHiddenEdges.clear()
-        currentConfiguration = null
-        currentGeometry = null
-        imeBottomPx = 0
-        pendingImeBottomPx = null
         handler.removeCallbacks(pillExpiry)
         handler.removeCallbacks(streamWatchdog)
         handler.removeCallbacks(pinnedBypassExpiry)
@@ -198,27 +176,18 @@ internal class EdgeTouchOverlay(
             onStreamEnd = { endStream(edge) },
         )
         val params = paramsFor(edge, configuration, geometry)
-        val hiddenForIme = edge != ScreenEdge.BOTTOM && params.height <= 0
-        if (hiddenForIme) {
-            imeHiddenEdges += edge
-            view.visibility = View.GONE
-            params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            params.alpha = 0f
-        }
-        if (edge != ScreenEdge.BOTTOM && configuration.keyboardAwareSideStripsEnabled) {
-            view.setOnApplyWindowInsetsListener { _, insets ->
-                val bottom = insets.getInsets(WindowInsets.Type.ime()).bottom.coerceAtLeast(0)
-                onImeBottomChanged(bottom)
-                insets
-            }
-        }
         runCatching {
             windowManager.addView(view, params)
             strips[edge] = view
             installState.recordInstalled(edge)
             Log.i(TAG, "strip $edge installed ${params.width}x${params.height} geometry=$geometry")
             // Keep the platform's own back gesture off these pixels.
-            updateExclusionRects(view, hiddenForIme)
+            view.post {
+                if (view.width > 0 && view.height > 0) {
+                    view.systemGestureExclusionRects =
+                        listOf(Rect(0, 0, view.width, view.height))
+                }
+            }
         }.onFailure {
             installState.recordFailed(edge)
             Log.e(TAG, "Could not add $edge strip", it)
@@ -231,83 +200,25 @@ internal class EdgeTouchOverlay(
         configuration: GestureConfiguration,
         geometry: ScreenGeometry,
     ): WindowManager.LayoutParams {
-        val dimensions = calculateStripDimensions(
+        val (widthPx, heightPx, gravity) = calculateStripDimensions(
             edge = edge,
             edgeWidthDp = configuration.edgeWidthDpFor(edge),
             geometry = geometry,
             layout = layout,
-            imeBottomPx = if (configuration.keyboardAwareSideStripsEnabled) imeBottomPx else 0,
         )
 
         return WindowManager.LayoutParams(
-            dimensions.widthPx,
-            dimensions.heightPx,
+            widthPx,
+            heightPx,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            this.gravity = dimensions.gravity
-            this.y = dimensions.yOffsetPx
+            this.gravity = gravity
             // Without this the strip is pushed inside the inset it was just extended across.
             fitInsetsTypes = 0
-        }
-    }
-
-    private fun onImeBottomChanged(bottomPx: Int) {
-        val config = currentConfiguration ?: return
-        val geometry = currentGeometry ?: return
-        if (!config.keyboardAwareSideStripsEnabled) return
-        if (streamHeld) {
-            pendingImeBottomPx = bottomPx
-            return
-        }
-        if (bottomPx == imeBottomPx) return
-        imeBottomPx = bottomPx
-        updateSideStripsForIme(config, geometry)
-    }
-
-    private fun updateSideStripsForIme(configuration: GestureConfiguration, geometry: ScreenGeometry) {
-        for (edge in listOf(ScreenEdge.LEFT, ScreenEdge.RIGHT)) {
-            val view = strips[edge] ?: continue
-            val params = view.layoutParams as? WindowManager.LayoutParams ?: continue
-            val dimensions = calculateStripDimensions(
-                edge = edge,
-                edgeWidthDp = configuration.edgeWidthDpFor(edge),
-                geometry = geometry,
-                layout = layout,
-                imeBottomPx = imeBottomPx,
-            )
-            val hidden = dimensions.heightPx <= 0
-            if (hidden) imeHiddenEdges += edge else imeHiddenEdges -= edge
-            val nextVisibility = if (hidden) View.GONE else View.VISIBLE
-            val nextHeight = dimensions.heightPx.coerceAtLeast(0)
-            val changed =
-                params.width != dimensions.widthPx ||
-                    params.height != nextHeight ||
-                    params.gravity != dimensions.gravity ||
-                    params.y != dimensions.yOffsetPx ||
-                    view.visibility != nextVisibility
-            if (!changed) continue
-            params.width = dimensions.widthPx
-            params.height = nextHeight
-            params.gravity = dimensions.gravity
-            params.y = dimensions.yOffsetPx
-            view.visibility = nextVisibility
-            runCatching { windowManager.updateViewLayout(view, params) }
-            updateExclusionRects(view, hidden)
-        }
-        applyInteractivity()
-    }
-
-    private fun updateExclusionRects(view: View, hidden: Boolean) {
-        view.post {
-            view.systemGestureExclusionRects = if (!hidden && view.width > 0 && view.height > 0) {
-                listOf(Rect(0, 0, view.width, view.height))
-            } else {
-                emptyList()
-            }
         }
     }
 
@@ -374,16 +285,7 @@ internal class EdgeTouchOverlay(
         handler.removeCallbacks(streamWatchdog)
         if (!streamHeld) return
         streamHeld = false
-        val deferredIme = pendingImeBottomPx
-        pendingImeBottomPx = null
-        val config = currentConfiguration
-        val geometry = currentGeometry
-        if (deferredIme != null && deferredIme != imeBottomPx && config != null && geometry != null) {
-            imeBottomPx = deferredIme
-            updateSideStripsForIme(config, geometry)
-        } else {
-            applyInteractivity()
-        }
+        applyInteractivity()
         Log.d(TAG, "stream released; strips interactive again")
     }
 
@@ -420,10 +322,7 @@ internal class EdgeTouchOverlay(
     /** See the class comment for why this is alpha 0 as well as non-touchable. */
     private fun applyInteractivity() {
         strips.forEach { (edge, view) ->
-            val interactive =
-                !streamHeld &&
-                    edge !in imeHiddenEdges &&
-                    !(pinnedBypass && edge == ScreenEdge.BOTTOM)
+            val interactive = !streamHeld && !(pinnedBypass && edge == ScreenEdge.BOTTOM)
             val params = view.layoutParams as? WindowManager.LayoutParams ?: return@forEach
             val flags = if (interactive) {
                 params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()

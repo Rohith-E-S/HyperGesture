@@ -295,8 +295,6 @@
     <string name="label_right_edge_back">Borde derecho</string>
     <string name="label_landscape_confirm">Confirmar en horizontal</string>
     <string name="label_landscape_confirm_body">Desliza dos veces hacia arriba para salir de una app en horizontal</string>
-    <string name="label_keyboard_aware_sides">Bordes adaptados al teclado</string>
-    <string name="label_keyboard_aware_sides_body">Reduce las zonas laterales de Atrás por encima del teclado abierto</string>
     <string name="section_distance_and_timing">Distancia y tiempo</string>
     <string name="label_side_distance">Deslizamiento lateral</string>
     <string name="label_bottom_distance">Deslizamiento inferior</string>
@@ -427,6 +425,7 @@
     <string name="about_version_summary">Versión %1$s</string>
     <string name="diag_license">Licencia</string>
     <string name="section_credits">Créditos</string>
+    <string name="credit_rohith_body">Integración con Shizuku, recuperación de la barra de navegación, animación de cambio de app, guía inicial y rediseño de la interfaz</string>
     <string name="credit_victor_body">Circle to Search, acceso del Centro de control</string>
     <string name="credit_cts_body">Cómo se inicia Circle to Search</string>
 </resources>

@@ -44,6 +44,11 @@ internal fun AboutScreen(model: AppModel) {
     SectionHeader(stringResource(R.string.section_credits))
     GroupedPanel {
         InfoRow(
+            title = stringResource(R.string.credit_rohith),
+            supporting = stringResource(R.string.credit_rohith_body),
+        )
+        RowDivider()
+        InfoRow(
             title = stringResource(R.string.credit_victor),
             supporting = stringResource(R.string.credit_victor_body),
         )
