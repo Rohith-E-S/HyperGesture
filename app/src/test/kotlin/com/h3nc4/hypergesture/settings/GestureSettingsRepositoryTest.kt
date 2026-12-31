@@ -20,6 +20,7 @@ package com.h3nc4.hypergesture.settings
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import com.h3nc4.hypergesture.MemoryDataStore
+import com.h3nc4.hypergesture.gesture.BottomIndicatorStyle
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -86,6 +87,16 @@ class GestureSettingsRepositoryTest {
         assertFalse(updated.circleToSearchEnabled)
         assertFalse(updated.circleToSearchFollowsSystemTiming)
         assertEquals(600L, updated.circleToSearchHoldMs)
+    }
+
+    @Test
+    fun `the bottom indicator style is off until chosen and then persists`() = runBlocking {
+        val repo = GestureSettingsRepository(MemoryDataStore())
+        assertEquals(BottomIndicatorStyle.OFF, repo.read().bottomIndicatorStyle)
+
+        repo.update { it.copy(bottomIndicatorStyle = BottomIndicatorStyle.PILL) }
+
+        assertEquals(BottomIndicatorStyle.PILL, repo.read().bottomIndicatorStyle)
     }
 
     @Test

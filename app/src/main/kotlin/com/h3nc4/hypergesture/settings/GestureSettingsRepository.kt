@@ -28,7 +28,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.h3nc4.hypergesture.gesture.BottomIndicatorStyle
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -85,6 +87,7 @@ class GestureSettingsRepository internal constructor(
                 this[CIRCLE_TO_SEARCH] = updated.circleToSearchEnabled
                 this[CIRCLE_TO_SEARCH_SYSTEM_TIMING] = updated.circleToSearchFollowsSystemTiming
                 this[CIRCLE_TO_SEARCH_HOLD_MS] = updated.circleToSearchHoldMs
+                this[BOTTOM_INDICATOR] = updated.bottomIndicatorStyle.id
             }
         }
     }
@@ -129,6 +132,8 @@ class GestureSettingsRepository internal constructor(
                 ?: defaults.circleToSearchFollowsSystemTiming,
             circleToSearchHoldMs =
             preferences[CIRCLE_TO_SEARCH_HOLD_MS] ?: defaults.circleToSearchHoldMs,
+            bottomIndicatorStyle =
+            BottomIndicatorStyle.fromId(preferences[BOTTOM_INDICATOR]) ?: defaults.bottomIndicatorStyle,
         )
     }
 
@@ -182,5 +187,6 @@ class GestureSettingsRepository internal constructor(
         val CIRCLE_TO_SEARCH_SYSTEM_TIMING =
             booleanPreferencesKey("circle_to_search_follows_system_timing")
         val CIRCLE_TO_SEARCH_HOLD_MS = longPreferencesKey("circle_to_search_hold_ms")
+        val BOTTOM_INDICATOR = stringPreferencesKey("bottom_indicator_style")
     }
 }

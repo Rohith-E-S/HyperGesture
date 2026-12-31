@@ -50,6 +50,7 @@ HyperGesture makes third-party launchers feel native on HyperOS without root, pe
 | Swipe right or left along the bottom edge | Previous or next app *(on by default; requires usage access)* |
 | Touch and hold the center of the bottom edge | Circle to Search *(on by default)* |
 
+- **Swipe up indicator:** Optionally draw a bulge matching the back gesture, or a pill that follows your finger, under **Gesture settings**. Off by default.
 - **Landscape protection:** In landscape, the first bottom swipe displays a confirmation pill and a second swipe within 2 seconds goes Home so games and videos aren't accidentally dismissed.
 - **Customizable:** Independent left and right edge widths, bottom edge height, swipe distances, hold delays, landscape confirmation, and vibration feedback are configurable under **Gesture settings**.
 - **Live edge preview:** Dragging the **Left edge width**, **Right edge width**, **Bottom edge height**, **Side swipe**, or **Bottom swipe** sliders in **Gesture settings** displays translucent highlights directly along the phone's actual display edges, matching your active sides, rounded corners, and cutouts.

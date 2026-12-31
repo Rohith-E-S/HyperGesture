@@ -32,6 +32,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import com.h3nc4.hypergesture.diagnostics.FailureLog
+import com.h3nc4.hypergesture.gesture.BottomIndicatorStyle
 import com.h3nc4.hypergesture.gesture.ConfirmVerdict
 import com.h3nc4.hypergesture.gesture.GestureAction
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
@@ -72,6 +73,8 @@ internal class EdgeTouchOverlay(
     private val installState = OverlayInstallState()
 
     private val bellies = mutableMapOf<ScreenEdge, BackBellyOverlay>()
+
+    private var indicator: BottomIndicatorOverlay? = null
 
     private var streamHeld = false
     private var pinnedBypass = false
@@ -124,6 +127,10 @@ internal class EdgeTouchOverlay(
                     it.install()
                 }
             }
+            if (edge == ScreenEdge.BOTTOM && configuration.bottomIndicatorStyle != BottomIndicatorStyle.OFF) {
+                val overlay = BottomIndicatorOverlay(context, windowManager, configuration.bottomIndicatorStyle, geometry)
+                indicator = overlay.takeIf { it.install() }
+            }
             addStrip(edge, configuration, geometry)
         }
         applyInteractivity()
@@ -138,6 +145,8 @@ internal class EdgeTouchOverlay(
         strips.clear()
         bellies.values.forEach(BackBellyOverlay::remove)
         bellies.clear()
+        indicator?.remove()
+        indicator = null
         handler.removeCallbacks(pillExpiry)
         handler.removeCallbacks(streamWatchdog)
         handler.removeCallbacks(pinnedBypassExpiry)
@@ -169,6 +178,7 @@ internal class EdgeTouchOverlay(
             ),
             hapticsEnabled = configuration.hapticFeedbackEnabled,
             belly = bellies[edge],
+            indicator = if (edge == ScreenEdge.BOTTOM) indicator else null,
             onStreamStart = { onStreamStart(edge) },
             admit = { action -> admit(action, edge) },
             onFire = { action -> onFire(action, edge) },
@@ -225,6 +235,7 @@ internal class EdgeTouchOverlay(
     private fun onStreamStart(edge: ScreenEdge) {
         if (edge == ScreenEdge.BOTTOM) onAppSwitchBegin()
         bellies.values.forEach(BackBellyOverlay::hide)
+        indicator?.hide()
         confirmation.onDown(edge, SystemClock.uptimeMillis())
         syncPill()
     }
@@ -345,6 +356,7 @@ internal class EdgeTouchOverlay(
         private val tracker: GestureTracker,
         private var hapticsEnabled: Boolean,
         private val belly: BackBellyOverlay?,
+        private val indicator: BottomIndicatorOverlay?,
         private val onStreamStart: () -> Unit,
         private val admit: (GestureAction) -> Boolean,
         private val onFire: (GestureAction) -> Unit,
@@ -459,6 +471,11 @@ internal class EdgeTouchOverlay(
                 }
                 is TrackerAction.Fire -> {
                     cancelHold()
+                    if (admitted && action.action == GestureAction.Recents) {
+                        indicator?.hold()
+                    } else {
+                        indicator?.collapse()
+                    }
                     if (admitted) {
                         // action.id, not ::class.simpleName - R8 obfuscates class names.
                         Log.i(TAG, "GESTURE_FIRED $edge ${action.action.id}")
@@ -482,7 +499,9 @@ internal class EdgeTouchOverlay(
 
         // The belly moves first. A replay must never land under a visible window.
         private fun track(action: TrackerAction, sample: TouchSample, replayable: Boolean): Boolean {
-            belly?.follow(action, samples.firstOrNull()?.yPx ?: sample.yPx, inwardPx(sample))
+            val downY = samples.firstOrNull()?.yPx ?: sample.yPx
+            belly?.follow(action, downY, inwardPx(sample))
+            indicator?.follow(action, sample.xPx, downY - sample.yPx)
             return handle(action, replayable)
         }
 
@@ -503,6 +522,7 @@ internal class EdgeTouchOverlay(
 
         private fun collapseBelly() {
             belly?.collapse()
+            indicator?.collapse()
         }
 
         private fun inwardPx(sample: TouchSample): Float {
