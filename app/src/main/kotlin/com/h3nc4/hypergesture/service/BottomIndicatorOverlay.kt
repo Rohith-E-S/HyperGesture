@@ -43,7 +43,7 @@ import com.h3nc4.hypergesture.gesture.TrackerAction
 import kotlin.math.ceil
 
 // Feedback for a swipe up. Shown only once that swipe arms, since an armed bottom swipe always
-// fires and never replays a touch underneath this window.
+// fires or reverts and never replays a touch underneath this window.
 internal class BottomIndicatorOverlay(
     private val context: Context,
     private val windowManager: WindowManager,
@@ -57,6 +57,9 @@ internal class BottomIndicatorOverlay(
 
     private var attached = false
 
+    private var fadeIn: ValueAnimator? = null
+    private var markFade: ValueAnimator? = null
+    private var holdMorph: ValueAnimator? = null
     private var release: ValueAnimator? = null
 
     fun install(): Boolean {
@@ -93,55 +96,124 @@ internal class BottomIndicatorOverlay(
     /** Moves with the finger at display x [fingerX], [risePx] above where it went down. */
     fun follow(action: TrackerAction, fingerX: Float, risePx: Float) {
         val wasVisible = state.visible
+        val hadMark = state.markShown
         state.follow(action, risePx / geometry.density)
-        if (!state.visible) {
-            if (wasVisible) hide()
-            return
+        when {
+            !state.visible && wasVisible -> {
+                if (action is TrackerAction.Reverted) {
+                    animateCollapse(0L)
+                } else {
+                    hide()
+                }
+                return
+            }
+            !state.visible -> return
+            !wasVisible -> appear()
+            hadMark != state.markShown -> animateMark(if (state.markShown) 1f else 0f)
         }
-        if (!wasVisible) {
-            release?.cancel()
-            view.dark = isNightMode()
-            view.held = false
-            view.opacity = 1f
-            setWindowVisible(true)
+        val screenWidth = geometry.widthPx.toFloat()
+        view.centreX = when (style) {
+            BottomIndicatorStyle.PILL -> BottomIndicator.pillCentreX(fingerX, screenWidth, geometry.density)
+            BottomIndicatorStyle.BULGE -> BottomIndicator.bulgeCentreX(fingerX, screenWidth, geometry.density)
+            BottomIndicatorStyle.OFF -> fingerX
         }
-        view.centreX = fingerX
         view.risePx = state.pillRiseDp * geometry.density
         view.scale = state.bulgeScale
         view.invalidate()
     }
 
-    /** The hold reached Recents: show the second shape briefly, then leave. */
+    /** The hold reached Recents: morph into the held shape briefly, then collapse. */
     fun hold() {
         if (!state.visible) return
-        view.held = true
-        view.invalidate()
-        fadeOut(HELD_MS)
+        state.hide()
+        animateHoldMorph()
+        animateCollapse(HELD_MS)
     }
 
     fun collapse() {
         if (!state.visible) return
-        fadeOut(0L)
+        state.hide()
+        animateCollapse(0L)
     }
 
-    /** Immediate, for a new touch: a replay must never land under a visible window. */
+    /** Immediate, for a new touch or handoff: a replay must never land under a visible window. */
     fun hide() {
         state.hide()
-        release?.cancel()
-        release = null
-        view.opacity = 0f
+        cancelAnimators()
+        view.reset()
         setWindowVisible(false)
     }
 
-    private fun fadeOut(delayMs: Long) {
-        state.hide()
-        release?.cancel()
-        release = ValueAnimator.ofFloat(1f, 0f).apply {
-            startDelay = delayMs
-            duration = FADE_OUT_MS
+    private fun appear() {
+        cancelAnimators()
+        view.dark = isNightMode()
+        view.holdProgress = 0f
+        view.opacity = 0f
+        view.markAlpha = 0f
+        setWindowVisible(true)
+        fadeIn = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = FADE_IN_MS
             interpolator = DecelerateInterpolator()
             addUpdateListener {
                 view.opacity = it.animatedValue as Float
+                view.invalidate()
+            }
+            start()
+        }
+        animateMark(1f)
+    }
+
+    private fun animateMark(target: Float) {
+        markFade?.cancel()
+        val durationMs = if (target > view.markAlpha) MARK_IN_MS else MARK_OUT_MS
+        markFade = ValueAnimator.ofFloat(view.markAlpha, target).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator(MARK_EASING)
+            addUpdateListener {
+                view.markAlpha = it.animatedValue as Float
+                view.invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun animateHoldMorph() {
+        holdMorph?.cancel()
+        holdMorph = ValueAnimator.ofFloat(view.holdProgress, 1f).apply {
+            duration = HOLD_MORPH_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                view.holdProgress = it.animatedValue as Float
+                view.invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun animateCollapse(delayMs: Long) {
+        fadeIn?.cancel()
+        release?.cancel()
+        val startOpacity = view.opacity
+        val startScale = view.scale
+        val startRisePx = view.risePx
+        val durationMs = if (style == BottomIndicatorStyle.BULGE) BULGE_COLLAPSE_MS else PILL_COLLAPSE_MS
+        if (delayMs == 0L && style == BottomIndicatorStyle.BULGE) {
+            animateMark(0f)
+        }
+        release = ValueAnimator.ofFloat(0f, 1f).apply {
+            startDelay = delayMs
+            duration = durationMs
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                val remaining = 1f - t
+                if (style == BottomIndicatorStyle.BULGE) {
+                    view.scale = startScale * remaining
+                    view.opacity = startOpacity * remaining
+                } else {
+                    view.risePx = startRisePx * remaining
+                    view.opacity = startOpacity * remaining
+                }
                 view.invalidate()
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -152,11 +224,25 @@ internal class BottomIndicatorOverlay(
                 }
 
                 override fun onAnimationEnd(animation: Animator) {
-                    if (!cancelled) setWindowVisible(false)
+                    if (!cancelled) {
+                        view.reset()
+                        setWindowVisible(false)
+                    }
                 }
             })
             start()
         }
+    }
+
+    private fun cancelAnimators() {
+        fadeIn?.cancel()
+        fadeIn = null
+        markFade?.cancel()
+        markFade = null
+        holdMorph?.cancel()
+        holdMorph = null
+        release?.cancel()
+        release = null
     }
 
     // Read on each show, since a theme switch does not rebuild the overlay.
@@ -183,7 +269,8 @@ internal class BottomIndicatorOverlay(
         var risePx = 0f
         var scale = 0f
         var opacity = 0f
-        var held = false
+        var markAlpha = 0f
+        var holdProgress = 0f
         var dark = false
 
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -201,6 +288,15 @@ internal class BottomIndicatorOverlay(
         init {
             // Decorative only: keep it out of accessibility traversal.
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        }
+
+        fun reset() {
+            risePx = 0f
+            scale = 0f
+            opacity = 0f
+            markAlpha = 0f
+            holdProgress = 0f
+            invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -228,32 +324,47 @@ internal class BottomIndicatorOverlay(
             path.close()
             fill.color = Color.argb((BULGE_ALPHA * opacity).toInt(), 0, 0, 0)
             canvas.drawPath(path, fill)
-            if (scale <= BackBelly.ARROW_MINIMUM_SCALE) return
+            if (scale <= BackBelly.ARROW_MINIMUM_SCALE || markAlpha <= 0f) return
             line.strokeWidth = BackBelly.ARROW_STROKE_DP * density
-            line.color = Color.argb((MARK_ALPHA * opacity).toInt(), 255, 255, 255)
             drawMark(canvas, height - depth / 2)
         }
 
-        // An up arrow for Home, a square once the hold has reached Recents.
+        // Cross-fade and gently scale from the up arrow (Home) to the rounded square (Recents).
         private fun drawMark(canvas: Canvas, centreY: Float) {
+            val baseAlpha = MARK_ALPHA * opacity * markAlpha
             val halfLong = (BackBelly.ARROW_HEIGHT_DP * density - line.strokeWidth) / 2
             val halfShort = (BackBelly.ARROW_WIDTH_DP * density - line.strokeWidth) / 2
-            if (held) {
-                bounds.set(centreX - halfShort * 2, centreY - halfShort * 2, centreX + halfShort * 2, centreY + halfShort * 2)
-                canvas.drawRoundRect(bounds, density, density, line)
-                return
+
+            val arrowAlpha = baseAlpha * (1f - holdProgress)
+            if (arrowAlpha > 1f) {
+                val s = 1f - MORPH_SCALE_DELTA * holdProgress
+                line.color = Color.argb(arrowAlpha.toInt(), 255, 255, 255)
+                path.rewind()
+                path.moveTo(centreX - halfLong * s, centreY + halfShort * s)
+                path.lineTo(centreX, centreY - halfShort * s)
+                path.lineTo(centreX + halfLong * s, centreY + halfShort * s)
+                canvas.drawPath(path, line)
             }
-            path.rewind()
-            path.moveTo(centreX - halfLong, centreY + halfShort)
-            path.lineTo(centreX, centreY - halfShort)
-            path.lineTo(centreX + halfLong, centreY + halfShort)
-            canvas.drawPath(path, line)
+
+            val squareAlpha = baseAlpha * holdProgress
+            if (squareAlpha > 1f) {
+                val s = (1f - MORPH_SCALE_DELTA) + MORPH_SCALE_DELTA * holdProgress
+                val halfSquare = halfShort * 2f * s
+                line.color = Color.argb(squareAlpha.toInt(), 255, 255, 255)
+                bounds.set(
+                    centreX - halfSquare,
+                    centreY - halfSquare,
+                    centreX + halfSquare,
+                    centreY + halfSquare,
+                )
+                canvas.drawRoundRect(bounds, density, density, line)
+            }
         }
 
         // Light on a dark theme and dark on a light one, ringed in the other, as the confirm pill is.
         private fun drawPill(canvas: Canvas) {
-            val widthScale = if (held) BottomIndicator.PILL_HELD_WIDTH_SCALE else 1f
-            val heightScale = if (held) BottomIndicator.PILL_HELD_HEIGHT_SCALE else 1f
+            val widthScale = 1f + (BottomIndicator.PILL_HELD_WIDTH_SCALE - 1f) * holdProgress
+            val heightScale = 1f + (BottomIndicator.PILL_HELD_HEIGHT_SCALE - 1f) * holdProgress
             val halfWidth = BottomIndicator.PILL_WIDTH_DP * density * widthScale / 2
             val pillHeight = BottomIndicator.PILL_HEIGHT_DP * density * heightScale
             val bottom = height - PILL_GAP_DP * density - risePx
@@ -273,15 +384,22 @@ internal class BottomIndicatorOverlay(
             const val MARK_ALPHA = 230
             const val RING_ALPHA = 90
             const val PILL_GAP_DP = 6f
+            const val MORPH_SCALE_DELTA = 0.25f
         }
     }
 
     private companion object {
         const val TAG = "HyperGesture"
 
-        /** Room for the pill at its highest. */
+        /** Room for the pill at its highest, including held height and stroke. */
         const val HEIGHT_DP = 64f
-        const val HELD_MS = 180L
-        const val FADE_OUT_MS = 100L
+        const val FADE_IN_MS = 100L
+        const val MARK_IN_MS = 100L
+        const val MARK_OUT_MS = 50L
+        const val MARK_EASING = 1.5f
+        const val HOLD_MORPH_MS = 140L
+        const val HELD_MS = 240L
+        const val BULGE_COLLAPSE_MS = 100L
+        const val PILL_COLLAPSE_MS = 150L
     }
 }

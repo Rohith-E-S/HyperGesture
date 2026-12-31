@@ -37,6 +37,7 @@ class BottomIndicatorTest {
         state.follow(TrackerAction.RearmHold(100L), 30f)
 
         assertTrue(state.visible)
+        assertTrue(state.markShown)
         assertEquals(30f, state.riseDp, 0f)
     }
 
@@ -49,14 +50,66 @@ class BottomIndicatorTest {
         state.follow(TrackerAction.Armed(scheduleHoldMs = null), 12f)
 
         assertFalse(state.visible)
+        assertFalse(state.markShown)
     }
 
     @Test
-    fun `the pill stops rising at its limit`() {
-        state.follow(armedUp, 500f)
+    fun `disarm hides the mark while keeping rise tracking, and revert or unused hides it`() {
+        state.follow(armedUp, 24f)
+        state.follow(TrackerAction.Disarmed, 10f)
 
-        assertEquals(BottomIndicator.MAX_PILL_RISE_DP, state.pillRiseDp, 0f)
+        assertTrue(state.visible)
+        assertFalse(state.markShown)
+        assertEquals(10f, state.riseDp, 0f)
+
+        state.follow(TrackerAction.Reverted, 0f)
+        assertFalse(state.visible)
+        assertEquals(0f, state.riseDp, 0f)
+
+        state.follow(armedUp, 20f)
+        state.follow(TrackerAction.Unused(RejectionReason.TOO_SLOW_TO_ARM), 20f)
+        assertFalse(state.visible)
+        assertFalse(state.markShown)
+    }
+
+    @Test
+    fun `the pill follows a rubber-band curve toward its limit`() {
+        assertEquals(0f, BottomIndicator.pillRise(-10f), 0f)
+        assertEquals(0f, BottomIndicator.pillRise(0f), 0f)
+        assertEquals(
+            BottomIndicator.MAX_PILL_RISE_DP / 2f,
+            BottomIndicator.pillRise(BottomIndicator.PILL_RESISTANCE_DP),
+            0.001f,
+        )
+
+        state.follow(armedUp, 500f)
+        assertTrue(state.pillRiseDp < BottomIndicator.MAX_PILL_RISE_DP)
+        assertTrue(state.pillRiseDp > BottomIndicator.MAX_PILL_RISE_DP * 0.9f)
         assertEquals(1f, state.bulgeScale, 0.001f)
+    }
+
+    @Test
+    fun `the pill stays near center with capped drift on corner swipes`() {
+        val width = 1200f
+        val density = 3f
+        val maxDriftPx = BottomIndicator.PILL_MAX_DRIFT_DP * density
+
+        assertEquals(width / 2f, BottomIndicator.pillCentreX(width / 2f, width, density), 0.001f)
+        assertEquals(width / 2f - maxDriftPx, BottomIndicator.pillCentreX(0f, width, density), 0.001f)
+        assertEquals(width / 2f + maxDriftPx, BottomIndicator.pillCentreX(width, width, density), 0.001f)
+        assertEquals(width / 2f + 12f, BottomIndicator.pillCentreX(width / 2f + 100f, width, density), 0.001f)
+    }
+
+    @Test
+    fun `the bulge stays inside the display width when swiping near a corner`() {
+        val width = 1200f
+        val density = 3f
+        val halfLengthPx = BackBelly.HEIGHT_DP * density / 2f
+
+        assertEquals(halfLengthPx, BottomIndicator.bulgeCentreX(20f, width, density), 0.001f)
+        assertEquals(width - halfLengthPx, BottomIndicator.bulgeCentreX(width - 20f, width, density), 0.001f)
+        assertEquals(width / 2f, BottomIndicator.bulgeCentreX(width / 2f, width, density), 0.001f)
+        assertEquals(300f, BottomIndicator.bulgeCentreX(10f, 600f, density), 0.001f)
     }
 
     @Test
