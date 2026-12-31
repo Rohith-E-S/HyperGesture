@@ -471,7 +471,9 @@ internal class EdgeTouchOverlay(
                 }
                 is TrackerAction.Fire -> {
                     cancelHold()
-                    if (admitted && action.action == GestureAction.Recents) {
+                    if (!admitted) {
+                        indicator?.hide()
+                    } else if (action.action == GestureAction.Recents) {
                         indicator?.hold()
                     } else {
                         indicator?.collapse()
