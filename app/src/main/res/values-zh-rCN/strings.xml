@@ -298,6 +298,10 @@
     <string name="label_maximum_duration">开始滑动时限</string>
     <string name="section_feedback">反馈</string>
     <string name="label_haptics">振动</string>
+    <string name="label_bottom_indicator">上滑指示器</string>
+    <string name="bottom_indicator_off">关闭</string>
+    <string name="bottom_indicator_bulge">凸起</string>
+    <string name="bottom_indicator_pill">横条</string>
     <string name="value_dp">%1$d dp</string>
     <string name="value_ms">%1$d ms</string>
     <string name="action_reset_defaults">恢复默认设置</string>

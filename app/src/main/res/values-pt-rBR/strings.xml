@@ -302,6 +302,10 @@
     <string name="label_maximum_duration">Tempo para iniciar o gesto</string>
     <string name="section_feedback">Resposta</string>
     <string name="label_haptics">Vibrar</string>
+    <string name="label_bottom_indicator">Indicador ao deslizar para cima</string>
+    <string name="bottom_indicator_off">Não</string>
+    <string name="bottom_indicator_bulge">Bolha</string>
+    <string name="bottom_indicator_pill">Barra</string>
     <string name="value_dp">%1$d dp</string>
     <string name="value_ms">%1$d ms</string>
     <string name="action_reset_defaults">Restaurar padrões</string>

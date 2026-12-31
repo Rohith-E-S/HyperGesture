@@ -57,6 +57,18 @@ enum class ScreenEdge { LEFT, RIGHT, BOTTOM }
 
 data class TouchSample(val xPx: Float, val yPx: Float, val timestampMs: Long)
 
+/** What is drawn during a swipe up. [id] is what gets stored, so renaming an entry is safe. */
+enum class BottomIndicatorStyle(val id: String) {
+    OFF("off"),
+    BULGE("bulge"),
+    PILL("pill"),
+    ;
+
+    companion object {
+        fun fromId(id: String?): BottomIndicatorStyle? = entries.firstOrNull { it.id == id }
+    }
+}
+
 data class GestureConfiguration(
     /**
      * The master switch. Off means no edge strips are installed, so the phone's own
@@ -94,6 +106,8 @@ data class GestureConfiguration(
     val circleToSearchFollowsSystemTiming: Boolean = true,
     /** Used only when [circleToSearchFollowsSystemTiming] is off. */
     val circleToSearchHoldMs: Long = PlatformDefaults.LONG_PRESS_TIMEOUT_MS,
+    /** Off by default, so an update changes nothing on screen until asked. */
+    val bottomIndicatorStyle: BottomIndicatorStyle = BottomIndicatorStyle.OFF,
     /** Read from the device at runtime and never persisted. */
     val platform: PlatformDefaults = PlatformDefaults(),
 ) {
@@ -129,6 +143,7 @@ fun GestureConfiguration.withGestureDefaults(): GestureConfiguration {
         rightEdgeBackEnabled = defaults.rightEdgeBackEnabled,
         landscapeConfirmEnabled = defaults.landscapeConfirmEnabled,
         hapticFeedbackEnabled = defaults.hapticFeedbackEnabled,
+        bottomIndicatorStyle = defaults.bottomIndicatorStyle,
     )
 }
 

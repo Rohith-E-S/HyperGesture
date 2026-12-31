@@ -302,6 +302,10 @@
     <string name="label_maximum_duration">Time to start a swipe</string>
     <string name="section_feedback">Feedback</string>
     <string name="label_haptics">Vibrate</string>
+    <string name="label_bottom_indicator">Swipe up indicator</string>
+    <string name="bottom_indicator_off">Off</string>
+    <string name="bottom_indicator_bulge">Bulge</string>
+    <string name="bottom_indicator_pill">Pill</string>
     <string name="value_dp">%1$d dp</string>
     <string name="value_ms">%1$d ms</string>
     <string name="action_reset_defaults">Reset to defaults</string>

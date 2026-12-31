@@ -17,7 +17,12 @@
 
 package com.h3nc4.hypergesture.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.h3nc4.hypergesture.R
+import com.h3nc4.hypergesture.gesture.BottomIndicatorStyle
 import com.h3nc4.hypergesture.gesture.GestureConfiguration
 import kotlin.math.roundToInt
 
@@ -177,6 +183,10 @@ internal fun GestureSettingsScreen(
             label = stringResource(R.string.label_haptics),
             checked = configuration.hapticFeedbackEnabled,
         ) { updated -> model.update { it.copy(hapticFeedbackEnabled = updated) } }
+        RowDivider()
+        BottomIndicatorChoice(configuration.bottomIndicatorStyle) { style ->
+            model.update { it.copy(bottomIndicatorStyle = style) }
+        }
     }
 
     val resetMessage = stringResource(R.string.snackbar_reset)
@@ -186,6 +196,32 @@ internal fun GestureSettingsScreen(
         modifier = Modifier.padding(top = 4.dp),
     ) {
         Text(stringResource(R.string.action_reset_defaults))
+    }
+}
+
+@Composable
+private fun BottomIndicatorChoice(selected: BottomIndicatorStyle, onSelect: (BottomIndicatorStyle) -> Unit) {
+    Column(modifier = Modifier.padding(16.dp)) {
+        Text(stringResource(R.string.label_bottom_indicator))
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            BottomIndicatorStyle.entries.forEachIndexed { index, style ->
+                SegmentedButton(
+                    selected = style == selected,
+                    onClick = { onSelect(style) },
+                    shape = SegmentedButtonDefaults.itemShape(index, BottomIndicatorStyle.entries.size),
+                ) {
+                    Text(
+                        stringResource(
+                            when (style) {
+                                BottomIndicatorStyle.OFF -> R.string.bottom_indicator_off
+                                BottomIndicatorStyle.BULGE -> R.string.bottom_indicator_bulge
+                                BottomIndicatorStyle.PILL -> R.string.bottom_indicator_pill
+                            },
+                        ),
+                    )
+                }
+            }
+        }
     }
 }
 
